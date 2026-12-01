@@ -231,6 +231,80 @@ class CommandRegressions(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HomeAssistantError):
             await entity.async_turn_off()
 
+    async def test_poll_yields_retry_when_interactive_command_arrives(self):
+        dev = self.make_device()
+        entered = threading.Event()
+        release = threading.Event()
+        poll_calls = 0
+
+        def slow_fail_poll():
+            nonlocal poll_calls
+            poll_calls += 1
+            entered.set()
+            release.wait(1)
+            return None
+
+        dev._tuya.status.side_effect = slow_fail_poll
+        dev._tuya.updatedps.return_value = None
+        dev._tuya.set_status.return_value = {"dps": {"1": False}}
+        dev._get_or_build_tuya = Mock(return_value=dev._tuya)
+
+        poll_task = asyncio.create_task(dev.async_status())
+        self.assertTrue(await asyncio.to_thread(entered.wait, 1))
+        cmd_task = asyncio.create_task(dev.async_set_status(False))
+        await asyncio.sleep(0.02)
+        release.set()
+
+        self.assertTrue(await cmd_task)
+        await poll_task
+        # Poll must yield after attempt 1 instead of running attempt 2 or protocol probes
+        self.assertEqual(poll_calls, 1)
+
+    async def test_run_lan_io_does_not_pile_up_blocked_workers_after_timeout(self):
+        dev = self.make_device()
+        release = threading.Event()
+        worker_calls = 0
+
+        def stuck_io():
+            nonlocal worker_calls
+            worker_calls += 1
+            release.wait(1)
+            return {"dps": {"1": True}}
+
+        try:
+            with self.assertRaises(asyncio.TimeoutError):
+                await dev._run_lan_io(stuck_io, timeout=0.05)
+            # Second call while first worker is still stuck must NOT spawn a 2nd worker
+            with self.assertRaises(asyncio.TimeoutError):
+                await dev._run_lan_io(stuck_io, timeout=0.05)
+            self.assertEqual(worker_calls, 1)
+        finally:
+            release.set()
+            await asyncio.sleep(0.05)
+
+    async def test_new_command_cancels_pending_verification_task(self):
+        dev = self.make_device()
+        dev.async_set_status = AsyncMock(return_value=True)
+        coord = SimpleNamespace(
+            hass=SimpleNamespace(async_create_task=lambda coro: asyncio.create_task(coro)),
+            devices={"plug-1": dev},
+            _verification_tasks={},
+            _ensure_devices=AsyncMock(),
+            _publish_device_state=Mock(),
+        )
+        coord._cancel_command_verification = lambda did: OmniTuyaLocalCoordinator._cancel_command_verification(coord, did)
+        coord._schedule_command_verification = lambda did, d: OmniTuyaLocalCoordinator._schedule_command_verification(coord, did, d)
+
+        await OmniTuyaLocalCoordinator.async_set_status(coord, "plug-1", True)
+        first_verify = coord._verification_tasks["plug-1"]
+        self.assertFalse(first_verify.done())
+
+        await OmniTuyaLocalCoordinator.async_set_status(coord, "plug-1", False)
+        await asyncio.sleep(0)
+        self.assertTrue(first_verify.cancelled())
+        coord._verification_tasks["plug-1"].cancel()
+        await asyncio.sleep(0)
+
 
 class RegistryRegressions(unittest.TestCase):
     def test_current_registry_miss_never_uses_deprecated_unscoped_lookup(self):

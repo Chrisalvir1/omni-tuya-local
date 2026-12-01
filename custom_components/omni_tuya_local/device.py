@@ -58,6 +58,8 @@ class OmniTuyaDevice:
         self._last_status_at: float = 0.0
         self._lock_obj: asyncio.Lock | None = None
         self._io_lock = threading.RLock()
+        self._pending_commands: int = 0
+        self._inflight_io_future: asyncio.Future[Any] | None = None
         self._consecutive_failures: int = 0
         self._last_error_detail: str = ""
         self._runtime_version: str | None = None
@@ -394,20 +396,43 @@ class OmniTuyaDevice:
                 continue
         return None
 
+    async def _run_lan_io(self, func: Any, timeout: float) -> Any:
+        """Run synchronous TinyTuya I/O without piling up blocked executor threads.
+
+        If a previous timed-out worker is still holding ``_io_lock``, await it
+        briefly on the event loop instead of dispatching another thread that
+        would block an executor worker.
+        """
+        inflight = self._inflight_io_future
+        if inflight is not None and not inflight.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(inflight), timeout=min(timeout, 1.5))
+            except asyncio.TimeoutError as err:
+                raise asyncio.TimeoutError(
+                    f"Device {self.device_id} previous LAN I/O worker still busy"
+                ) from err
+            except Exception:
+                pass
+
+        fut = asyncio.ensure_future(self.hass.async_add_executor_job(func))
+        self._inflight_io_future = fut
+        try:
+            return await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
+        finally:
+            if fut.done() and self._inflight_io_future is fut:
+                self._inflight_io_future = None
+
     async def async_status(self) -> dict[str, Any]:
-        """Obtener estado del dispositivo con reintentos y timeout."""
+        """Obtener estado del dispositivo con reintentos, timeout y prioridad para comandos."""
         async with self._lock:
             if not self.config.has_host:
                 self._available = False
                 return self.dps
 
             if self.is_sleep_device:
-                # Dispositivo a batería en reposo: realizar sondeo rápido (1s) sin bloquear el hilo
+                # Dispositivo a batería en reposo: realizar sondeo rápido sin bloquear el hilo
                 try:
-                    dps = await asyncio.wait_for(
-                        self.hass.async_add_executor_job(self._sync_status),
-                        timeout=_TUYA_TIMEOUT,
-                    )
+                    dps = await self._run_lan_io(self._sync_status, _TUYA_TIMEOUT)
                     if dps is not None:
                         self._mark_online()
                         self._merge_dps(dps)
@@ -418,12 +443,16 @@ class OmniTuyaDevice:
                 return self.dps
 
             last_err: Exception | None = None
+            poll_timeout = 45 if self.config.is_sub_device else _TUYA_TIMEOUT
             for attempt in range(_MAX_STATUS_ATTEMPTS):
-                try:
-                    dps = await asyncio.wait_for(
-                        self.hass.async_add_executor_job(self._sync_status),
-                        timeout=45 if self.config.is_sub_device else _TUYA_TIMEOUT,
+                if self._pending_commands > 0:
+                    _LOGGER.debug(
+                        "Yielding poll for %s to pending interactive command",
+                        self.device_id,
                     )
+                    return self.dps
+                try:
+                    dps = await self._run_lan_io(self._sync_status, poll_timeout)
                     if dps is not None:
                         previous_dps = dict(self._last_dps)
                         self._merge_dps(dps)
@@ -447,11 +476,15 @@ class OmniTuyaDevice:
                     )
                     self._invalidate_client()
                 if attempt + 1 < _MAX_STATUS_ATTEMPTS:
+                    if self._pending_commands > 0:
+                        return self.dps
                     await asyncio.sleep(0.2)
 
             # Si todos los intentos fallaron y el error sugiere protocolo incompatible, probar versiones LAN alternativas
+            # siempre que no haya un comando interactivo esperando.
             if (
-                any(err_term in self._last_error_detail for err_term in ("Check device key or version", "904", "914", "Unexpected Payload", "Error from device"))
+                self._pending_commands == 0
+                and any(err_term in self._last_error_detail for err_term in ("Check device key or version", "904", "914", "Unexpected Payload", "Error from device"))
                 and self._probed_config_version != str(self.config.version)
             ):
                 self._probed_config_version = str(self.config.version)
@@ -472,103 +505,80 @@ class OmniTuyaDevice:
             self._mark_failure(last_err)
             return self.dps
 
+    async def _async_execute_command(
+        self,
+        sync_fn: Any,
+        expected_dps: dict[str, Any],
+        error_label: str,
+        timeout_is_error_msg: str | None = None,
+    ) -> bool:
+        """Execute an interactive device command with priority over polling."""
+        self._pending_commands += 1
+        try:
+            async with self._command_lock:
+                if not self.config.has_host:
+                    _LOGGER.error(
+                        "Device %s has no IP — cannot send %s",
+                        self.device_id,
+                        error_label,
+                    )
+                    return False
+                timeout = 25 if self.config.is_sub_device else _COMMAND_TIMEOUT
+                try:
+                    response = await self._run_lan_io(sync_fn, timeout)
+                    if not self._command_accepted(response):
+                        raise ConnectionError(self._response_error(response))
+                    self._apply_command_ack(response, expected_dps)
+                    self._mark_online()
+                    return True
+                except asyncio.TimeoutError:
+                    if timeout_is_error_msg:
+                        _LOGGER.error("%s %s", timeout_is_error_msg, self.device_id)
+                        self._mark_failure(timeout_is_error_msg)
+                    else:
+                        self._last_error_detail = (
+                            "Command response timed out; result unconfirmed"
+                        )
+                        self._mark_failure(self._last_error_detail)
+                    self._invalidate_client()
+                    return False
+                except Exception as err:
+                    _LOGGER.error(
+                        "%s failed for %s: %s", error_label, self.device_id, err
+                    )
+                    self._invalidate_client()
+                    self._mark_failure(err)
+                    return False
+        finally:
+            self._pending_commands = max(0, self._pending_commands - 1)
+
     async def async_set_status(self, value: bool, dps_id: int = 1) -> bool:
         """Enviar comando on/off al dispositivo."""
-        async with self._command_lock:
-            if not self.config.has_host:
-                _LOGGER.error("Device %s has no IP — cannot send command", self.device_id)
-                return False
-            try:
-                response = await asyncio.wait_for(
-                    self.hass.async_add_executor_job(
-                        lambda: self._sync_set_status(value, dps_id)
-                    ),
-                    timeout=25 if self.config.is_sub_device else _COMMAND_TIMEOUT,
-                )
-                if not self._command_accepted(response):
-                    raise ConnectionError(self._response_error(response))
-                self._apply_command_ack(response, {str(dps_id): value})
-                self._mark_online()
-                return True
-            except asyncio.TimeoutError:
-                self._invalidate_client()
-                self._last_error_detail = "Command response timed out; result unconfirmed"
-                self._mark_failure(self._last_error_detail)
-                return False
-            except Exception as err:
-                _LOGGER.error(
-                    "Command failed for %s dps %s: %s", self.device_id, dps_id, err
-                )
-                self._invalidate_client()
-                self._mark_failure(err)
-                return False
+        return await self._async_execute_command(
+            lambda: self._sync_set_status(value, dps_id),
+            {str(dps_id): value},
+            f"Command dps {dps_id}",
+        )
 
     async def async_set_value(self, dps_id: int, value: Any) -> bool:
         """Enviar un valor arbitrario a un DPS."""
-        async with self._command_lock:
-            if not self.config.has_host:
-                _LOGGER.error("Device %s has no IP — cannot send value", self.device_id)
-                return False
-            try:
-                response = await asyncio.wait_for(
-                    self.hass.async_add_executor_job(
-                        lambda: self._sync_set_value(dps_id, value)
-                    ),
-                    timeout=25 if self.config.is_sub_device else _COMMAND_TIMEOUT,
-                )
-                if not self._command_accepted(response):
-                    raise ConnectionError(self._response_error(response))
-                self._apply_command_ack(response, {str(dps_id): value})
-                self._mark_online()
-                return True
-            except asyncio.TimeoutError:
-                self._invalidate_client()
-                self._last_error_detail = "Command response timed out; result unconfirmed"
-                self._mark_failure(self._last_error_detail)
-                return False
-            except Exception as err:
-                _LOGGER.error(
-                    "Value command failed for %s dps %s: %s", self.device_id, dps_id, err
-                )
-                self._invalidate_client()
-                self._mark_failure(err)
-                return False
+        return await self._async_execute_command(
+            lambda: self._sync_set_value(dps_id, value),
+            {str(dps_id): value},
+            f"Value command dps {dps_id}",
+        )
 
     async def async_set_values(self, dps_dict: dict[str, Any]) -> bool:
         """Enviar múltiples valores DPS al dispositivo en un solo payload."""
         if not dps_dict:
             return True
-        async with self._command_lock:
-            if not self.config.has_host:
-                _LOGGER.error("Device %s has no IP — cannot send values", self.device_id)
-                return False
-            try:
-                stringified_dict = {str(k): v for k, v in dps_dict.items()}
-                response = await asyncio.wait_for(
-                    self.hass.async_add_executor_job(
-                        lambda: self._sync_set_values(stringified_dict)
-                    ),
-                    timeout=25 if self.config.is_sub_device else _COMMAND_TIMEOUT,
-                )
-                if not self._command_accepted(response):
-                    raise ConnectionError(self._response_error(response))
-                self._apply_command_ack(response, stringified_dict)
-                self._mark_online()
-                return True
-            except asyncio.TimeoutError:
-                _LOGGER.error(
-                    "Timeout sending multiple values to %s", self.device_id
-                )
-                self._invalidate_client()
-                self._mark_failure("Timeout sending multiple values")
-                return False
-            except Exception as err:
-                _LOGGER.error(
-                    "Multiple values command failed for %s: %s", self.device_id, err
-                )
-                self._invalidate_client()
-                self._mark_failure(err)
-                return False
+        stringified_dict = {str(k): v for k, v in dps_dict.items()}
+        return await self._async_execute_command(
+            lambda: self._sync_set_values(stringified_dict),
+            stringified_dict,
+            "Multiple values command",
+            timeout_is_error_msg="Timeout sending multiple values to",
+        )
 
     async def async_fetch_raw_dps(self) -> dict[str, Any]:
         """Obtener todos los DPS en tiempo real (para diagnóstico)."""
