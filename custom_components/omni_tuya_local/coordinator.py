@@ -625,22 +625,28 @@ class OmniTuyaLocalCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data.setdefault("available", {})[device_id] = device.available
         self.async_set_updated_data(data)
 
+    def _cancel_command_verification(self, device_id: str) -> None:
+        """Cancel any pending post-command verification before a new command runs."""
+        active = self._verification_tasks.pop(device_id, None)
+        if active and not active.done():
+            active.cancel()
+
     def _schedule_command_verification(self, device_id: str, device: OmniTuyaDevice) -> None:
         """Read only the commanded device; never block the service call."""
-        active = self._verification_tasks.get(device_id)
-        if active and not active.done():
-            return
+        self._cancel_command_verification(device_id)
 
         async def _verify() -> None:
             # Most Tuya switches apply a local command in well under a second.
             # Do not overwrite HA with the requested value: publish only a
             # fresh DPS response from the same LAN device.
-            await asyncio.sleep(0.6)
-            before = device.last_status_at
             try:
+                await asyncio.sleep(0.6)
+                before = device.last_status_at
                 await device.async_status()
                 if device.last_status_at > before:
                     self._publish_device_state(device_id, device)
+            except asyncio.CancelledError:
+                return
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Background command verification failed for %s: %s", device_id, err)
 
@@ -651,14 +657,13 @@ class OmniTuyaLocalCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         device = self.devices.get(device_id)
         if not device:
             raise HomeAssistantError("Tuya device is not configured")
+        if hasattr(self, "_cancel_command_verification"):
+            self._cancel_command_verification(device_id)
         ok = await device.async_set_status(value, dps_id)
+        self._publish_device_state(device_id, device)
+        self._schedule_command_verification(device_id, device)
         if not ok:
-            self._publish_device_state(device_id, device)
-            self._schedule_command_verification(device_id, device)
             raise HomeAssistantError("Tuya device did not confirm the command; check LAN diagnostics")
-        if ok:
-            self._publish_device_state(device_id, device)
-            self._schedule_command_verification(device_id, device)
         return ok
 
     async def async_set_value(self, device_id: str, dps_id: int, value: Any) -> bool:
@@ -666,14 +671,13 @@ class OmniTuyaLocalCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         device = self.devices.get(device_id)
         if not device:
             raise HomeAssistantError("Tuya device is not configured")
+        if hasattr(self, "_cancel_command_verification"):
+            self._cancel_command_verification(device_id)
         ok = await device.async_set_value(dps_id, value)
+        self._publish_device_state(device_id, device)
+        self._schedule_command_verification(device_id, device)
         if not ok:
-            self._publish_device_state(device_id, device)
-            self._schedule_command_verification(device_id, device)
             raise HomeAssistantError("Tuya device did not confirm the command; check LAN diagnostics")
-        if ok:
-            self._publish_device_state(device_id, device)
-            self._schedule_command_verification(device_id, device)
         return ok
 
     async def async_set_values(self, device_id: str, dps_dict: dict[str, Any]) -> bool:
@@ -681,14 +685,13 @@ class OmniTuyaLocalCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         device = self.devices.get(device_id)
         if not device:
             raise HomeAssistantError("Tuya device is not configured")
+        if hasattr(self, "_cancel_command_verification"):
+            self._cancel_command_verification(device_id)
         ok = await device.async_set_values(dps_dict)
+        self._publish_device_state(device_id, device)
+        self._schedule_command_verification(device_id, device)
         if not ok:
-            self._publish_device_state(device_id, device)
-            self._schedule_command_verification(device_id, device)
             raise HomeAssistantError("Tuya device did not confirm the command; check LAN diagnostics")
-        if ok:
-            self._publish_device_state(device_id, device)
-            self._schedule_command_verification(device_id, device)
         return ok
 
     async def async_set_manual_feed_portions(self, device_id: str, portions: int) -> None:
