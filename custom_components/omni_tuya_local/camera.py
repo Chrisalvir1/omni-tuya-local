@@ -121,13 +121,15 @@ class OmniTuyaCamera(OmniTuyaEntity, Camera):
 
     async def _recover_stream(self) -> None:
         """Retry unavailable streams without depending on another worker callback."""
+        delay = 5
         while self.stream is not None and not self.stream.available:
             try:
                 await self._renew_stream()
             except Exception:
                 _LOGGER.warning("Camera stream renewal failed for %s", self.device_id)
             # A fresh source needs time to connect; also bounds cloud requests.
-            await asyncio.sleep(60)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 60)
 
     async def _renew_stream(self) -> None:
         source = await self.stream_source()

@@ -104,7 +104,7 @@ async def test_camera_retries_failed_renewal_without_another_callback():
     sleeps = 0
     async def tick(delay):
         nonlocal sleeps
-        assert delay == 60
+        assert delay == (5, 10)[sleeps]
         sleeps += 1
         if sleeps == 2:
             camera.stream.available = True

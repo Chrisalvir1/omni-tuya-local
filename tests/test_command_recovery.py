@@ -203,10 +203,11 @@ class CommandRegressions(unittest.IsolatedAsyncioTestCase):
             return {"1": False}
         fast.async_status, slow.async_status = fast_poll, slow_poll
         store = SimpleNamespace(get=Mock(return_value={"discovered_dps": {}}), all=Mock(return_value={}))
-        coord = SimpleNamespace(_ensure_devices=AsyncMock(), devices={"fast": fast, "slow": slow}, store=store, _adjust_poll_interval=Mock(), _schedule_lan_recovery_if_needed=Mock(), _notify_entity_refresh=Mock())
+        coord = SimpleNamespace(data={}, _publish_device_state=Mock(), _ensure_devices=AsyncMock(), devices={"fast": fast, "slow": slow}, store=store, _adjust_poll_interval=Mock(), _schedule_lan_recovery_if_needed=Mock(), _notify_entity_refresh=Mock())
         with patch('custom_components.omni_tuya_local.coordinator.schema_from_dps', return_value={}):
             poll = asyncio.create_task(OmniTuyaLocalCoordinator._async_update_data(coord))
             await ready.wait()
+            coord._publish_device_state.assert_called_once_with("fast", fast)
             fast.dps = {"1": False}  # A write ACK arrived while the other poll was pending.
             finish.set()
             result = await poll

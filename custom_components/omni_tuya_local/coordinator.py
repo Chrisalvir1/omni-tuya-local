@@ -65,9 +65,17 @@ class OmniTuyaLocalCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "available": {},
             }
 
-        # Ejecutar todas las consultas de estado en paralelo
+        async def poll(device_id, device):
+            result = await device.async_status()
+            current = self.data
+            if current is not None and self.devices.get(device_id) is device:
+                if (current.get("dps", {}).get(device_id) != device.dps or
+                        current.get("available", {}).get(device_id) != device.available):
+                    self._publish_device_state(device_id, device)
+            return result
+
         results = await asyncio.gather(
-            *(device.async_status() for _, device in device_items),
+            *(poll(device_id, device) for device_id, device in device_items),
             return_exceptions=True,
         )
 
@@ -110,7 +118,7 @@ class OmniTuyaLocalCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     device.update_config(updated)
                     dps_schema_changed = True
 
-            availability[device_id] = True if device.is_sleep_device else device.available
+            availability[device_id] = device.available
             # Backoff: si el device falla muchas veces, ajustar interval dinámicamente
             if device.consecutive_failures >= MAX_POLL_FAILURES:
                 _LOGGER.debug(
@@ -619,7 +627,7 @@ class OmniTuyaLocalCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def is_available(self, device_id: str) -> bool:
         device = self.devices.get(device_id)
         if device and device.is_sleep_device:
-            return True
+            return device.available
         return bool((self.data or {}).get("available", {}).get(device_id))
 
     def _publish_device_state(self, device_id: str, device: OmniTuyaDevice) -> None:

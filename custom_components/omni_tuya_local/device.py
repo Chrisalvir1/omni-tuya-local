@@ -66,6 +66,7 @@ class OmniTuyaDevice:
         self._runtime_version: str | None = None
         self._detected_protocol_version: str | None = None
         self._probed_config_version: str = ""
+        self._probe_cursor = 0
         
         self._listening = False
         self._push_reconnect_requested = threading.Event()
@@ -86,6 +87,8 @@ class OmniTuyaDevice:
 
     @property
     def available(self) -> bool:
+        if self.is_sleep_device:
+            return bool(self._last_status_at and time.monotonic() - self._last_status_at < 86400)
         return self._available
 
     @property
@@ -395,13 +398,18 @@ class OmniTuyaDevice:
     async def _async_probe_protocol_versions(self) -> tuple[str, dict[str, Any]] | None:
         # Give each read its own timeout. One slow protocol must not consume
         # the budget for the remaining candidates and discard their results.
-        for version in ("3.4", "3.5", "3.3", "3.2", "3.1"):
-            if version == str(self.config.version):
-                continue
+        deadline = time.monotonic() + (25 if self.config.is_sub_device else _TUYA_TIMEOUT)
+        versions = [v for v in ("3.4", "3.5", "3.3", "3.2", "3.1") if v != str(self.config.version)]
+        for _ in versions:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or self._pending_commands:
+                break
+            version = versions[self._probe_cursor % len(versions)]
+            self._probe_cursor += 1
             try:
                 dps = await self._run_lan_io(
                     lambda version=version: self._sync_probe_protocol_version(version),
-                    timeout=25 if self.config.is_sub_device else _TUYA_TIMEOUT,
+                    timeout=remaining,
                 )
                 if dps:
                     return version, dps
@@ -506,6 +514,8 @@ class OmniTuyaDevice:
             ):
                 self._probed_config_version = str(self.config.version)
                 probe = await self._async_probe_protocol_versions()
+                if probe is None:
+                    self._probed_config_version = ""
                 if probe is not None:
                     version, dps = probe
                     self._runtime_version = version

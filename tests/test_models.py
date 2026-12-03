@@ -124,7 +124,7 @@ class TestModels(unittest.TestCase):
         }
         dev = OmniTuyaDevice(hass, door_cfg)
         self.assertTrue(dev.is_sleep_device)
-        self.assertTrue(dev.available)
+        self.assertFalse(dev.available)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 DOMAIN = "omni_tuya_local"
 INTEGRATION_VERSION = "1.12.8"
-BUILD_NUMBER = "20261203.03"
+BUILD_NUMBER = "20261203.04"
 
 CONF_REGION = "region"
 CONF_API_KEY = "api_key"
@@ -19,7 +19,7 @@ CONF_GATEWAY_HOST = "gateway_host"
 
 DEFAULT_REGION = "us"
 DEFAULT_VERSION = "3.3"
-DEFAULT_POLL_INTERVAL = 30          # segundos — 15s era muy agresivo
+DEFAULT_POLL_INTERVAL = 20          # segundos
 DEFAULT_DISCOVERY_INTERVAL = 300    # segundos — escaneo periódico LAN
 MAX_POLL_FAILURES = 5               # fallos antes de reducir frecuencia de poll
 BACKOFF_POLL_INTERVAL = 120         # poll cada 2 min cuando el device falla
