@@ -132,6 +132,23 @@ class CommandRegressions(unittest.IsolatedAsyncioTestCase):
         candidate.set_value.assert_not_called()
         candidate.close.assert_called_once()
 
+    async def test_protocol_timeout_does_not_queue_more_executor_workers(self):
+        dev = self.make_device()
+        release = threading.Event()
+        calls = []
+        def probe(version):
+            calls.append(version)
+            release.wait(1)
+            return None
+        with patch.object(dev, '_sync_probe_protocol_version', side_effect=probe), patch('custom_components.omni_tuya_local.device._TUYA_TIMEOUT', 0.01):
+            try:
+                self.assertIsNone(await dev._async_probe_protocol_versions())
+                self.assertEqual(len(calls), 1)
+                self.assertFalse(dev._inflight_io_future.done())
+            finally:
+                release.set()
+                await dev._inflight_io_future
+
     async def test_protocol_recovery_includes_tiny_tuya_v32(self):
         dev = self.make_device()
         candidate = Mock()

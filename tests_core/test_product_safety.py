@@ -90,3 +90,40 @@ async def test_unreachable_poll_skips_updatedps():
     device._tuya = client
     assert await device._read_status(8) is None
     client.updatedps.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_camera_retries_failed_renewal_without_another_callback():
+    from unittest.mock import patch
+    from custom_components.omni_tuya_local.camera import OmniTuyaCamera
+    camera = object.__new__(OmniTuyaCamera)
+    camera.stream = SimpleNamespace(available=False, update_source=Mock())
+    camera.stream_source = AsyncMock(side_effect=[None, "rtsp://test.invalid/new"])
+    camera.async_write_ha_state = Mock()
+    camera.config = {"device_id": "test"}
+    sleeps = 0
+    async def tick(delay):
+        nonlocal sleeps
+        assert delay == 60
+        sleeps += 1
+        if sleeps == 2:
+            camera.stream.available = True
+    with patch('custom_components.omni_tuya_local.camera.asyncio.sleep', side_effect=tick):
+        await camera._recover_stream()
+    assert camera.stream_source.await_count == 2
+    camera.stream.update_source.assert_called_once_with("rtsp://test.invalid/new")
+
+
+@pytest.mark.asyncio
+async def test_discovery_solicits_real_interfaces_and_closes_sender():
+    from unittest.mock import patch
+    from custom_components.omni_tuya_local.discovery import async_request_discovery
+    hass = SimpleNamespace(async_add_executor_job=AsyncMock(side_effect=lambda fn: fn()))
+    sock = Mock()
+    def send(interfaces):
+        assert interfaces == {"192.168.110.10": {"broadcast": "192.168.110.255"}}
+        interfaces['192.168.110.10']['socket'] = sock
+    adapters = [{"enabled": True, "ipv4": [{"address": "192.168.110.10", "network_prefix": 24}]}]
+    with patch('homeassistant.components.network.async_get_adapters', AsyncMock(return_value=adapters)), patch('tinytuya.scanner.send_discovery_request', side_effect=send):
+        await async_request_discovery(hass)
+    sock.close.assert_called_once()

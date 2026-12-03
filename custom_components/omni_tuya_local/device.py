@@ -399,8 +399,8 @@ class OmniTuyaDevice:
             if version == str(self.config.version):
                 continue
             try:
-                dps = await asyncio.wait_for(
-                    self.hass.async_add_executor_job(self._sync_probe_protocol_version, version),
+                dps = await self._run_lan_io(
+                    lambda version=version: self._sync_probe_protocol_version(version),
                     timeout=25 if self.config.is_sub_device else _TUYA_TIMEOUT,
                 )
                 if dps:

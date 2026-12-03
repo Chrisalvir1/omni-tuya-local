@@ -6,6 +6,9 @@ COPY dist-runtime/ /tmp/omni-wheels/
 COPY requirements-latest.txt requirements-runtime.txt /tmp/omni-requirements/
 RUN python -m pip install --no-cache-dir pip==26.3 /tmp/omni-wheels/*.whl -r /tmp/omni-requirements/requirements-runtime.txt \
     && python -m pip check
-COPY custom_components/omni_tuya_local /config/custom_components/omni_tuya_local
+COPY custom_components/omni_tuya_local /opt/omni/custom_components/omni_tuya_local
+COPY scripts/runtime-entrypoint.sh /usr/local/bin/omni-entrypoint
+RUN chmod +x /usr/local/bin/omni-entrypoint
+ENTRYPOINT ["/usr/local/bin/omni-entrypoint"]
 WORKDIR /config
 CMD ["python", "-m", "homeassistant", "--config", "/config"]

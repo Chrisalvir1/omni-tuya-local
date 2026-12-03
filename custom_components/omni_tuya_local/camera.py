@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import asyncio
-import time
 
 from homeassistant.components import ffmpeg
 from homeassistant.components.camera import Camera, CameraEntityFeature
@@ -67,7 +66,6 @@ class OmniTuyaCamera(OmniTuyaEntity, Camera):
         self._attr_model = config.get("product_name") or "Tuya IPC"
         Camera.__init__(self)
         self._renew_task = None
-        self._last_renewal = 0.0
         self._source_failed = False
 
     @property
@@ -117,10 +115,19 @@ class OmniTuyaCamera(OmniTuyaEntity, Camera):
             return
         if self._renew_task is not None and not self._renew_task.done():
             return
-        if time.monotonic() - self._last_renewal < 60:
-            return
-        self._last_renewal = time.monotonic()
-        self._renew_task = self.hass.async_create_task(self._renew_stream())
+        self._renew_task = self.hass.async_create_background_task(
+            self._recover_stream(), f"Omni camera recovery {self.device_id}"
+        )
+
+    async def _recover_stream(self) -> None:
+        """Retry unavailable streams without depending on another worker callback."""
+        while self.stream is not None and not self.stream.available:
+            try:
+                await self._renew_stream()
+            except Exception:
+                _LOGGER.warning("Camera stream renewal failed for %s", self.device_id)
+            # A fresh source needs time to connect; also bounds cloud requests.
+            await asyncio.sleep(60)
 
     async def _renew_stream(self) -> None:
         source = await self.stream_source()

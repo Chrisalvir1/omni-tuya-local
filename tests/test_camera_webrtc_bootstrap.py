@@ -36,6 +36,18 @@ class BootstrapTests(unittest.TestCase):
         )
         client.cloudrequest.assert_called_once_with("/v1.0/devices/device/webrtc-configs")
 
+    def test_hap_bridge_audio_capability_requires_supported_call_and_speaker(self):
+        for modes, hardware, expected in (([1], [2], True), ([2], [2], True),
+                ([0], [2], False), ([1], [1], False), ([], [2], False)):
+            with self.subTest(modes=modes, hardware=hardware):
+                client = Mock()
+                client.cloudrequest.return_value = {"success": True, "result": {
+                    "supports_webrtc": True, "auth": "ephemeral", "moto_id": "test",
+                    "audio_attributes": {"call_mode": modes, "hardware_capability": hardware}}}
+                self.assertEqual(module.allocate_webrtc(client, "device", capabilities_only=True),
+                                 {"twoWayAudio": expected})
+                self.assertEqual(client.cloudrequest.call_count, 1)
+
     def test_api_failure_never_echoes_credentials(self):
         client = Mock()
         client.cloudrequest.return_value = {"success": False, "code": 123, "msg": "password=secret"}

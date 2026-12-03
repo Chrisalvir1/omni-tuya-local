@@ -37,6 +37,36 @@ async def _async_scan_hosts(hass: HomeAssistant) -> set[str]:
     return hosts
 
 
+async def async_request_discovery(hass: HomeAssistant) -> None:
+    """Solicit 3.5 announcements without rebinding the persistent UDP ports."""
+    from homeassistant.components.network import async_get_adapters
+    from tinytuya.scanner import send_discovery_request
+
+    interfaces = {}
+    for adapter in await async_get_adapters(hass):
+        if not adapter["enabled"]:
+            continue
+        for address in adapter["ipv4"]:
+            if not normalize_lan_ipv4(address["address"]):
+                continue
+            interface = IPv4Interface((address["address"], address["network_prefix"]))
+            interfaces[str(interface.ip)] = {"broadcast": str(interface.network.broadcast_address)}
+    if not interfaces:
+        return
+
+    def send() -> None:
+        try:
+            send_discovery_request(interfaces)
+        finally:
+            for interface in interfaces.values():
+                if sock := interface.get("socket"):
+                    sock.close()
+    try:
+        await hass.async_add_executor_job(send)
+    except Exception:
+        _LOGGER.warning("Could not send Tuya discovery request")
+
+
 async def async_scan_network(
     hass: HomeAssistant,
     registry_devices: list[dict[str, Any]] | None = None,
@@ -105,6 +135,7 @@ async def async_scan_network(
         except Exception as err:
             _LOGGER.warning("TinyTuya scan failed: %s", err)
     else:
+        await async_request_discovery(hass)
         _LOGGER.debug(
             "Skipping TinyTuya scan because Omni Tuya owns UDP ports 6666/6667"
         )
@@ -360,4 +391,6 @@ async def async_start_udp_listener(hass: HomeAssistant, callback: Any) -> list[a
         except Exception as err:
             _LOGGER.warning("Could not start UDP listener on port %s: %s", port, err)
 
+    if transports:
+        await async_request_discovery(hass)
     return transports

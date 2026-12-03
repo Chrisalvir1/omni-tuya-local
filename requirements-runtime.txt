@@ -20,3 +20,4 @@ PyTurboJPEG==2.6.1
 pyOpenSSL==26.5.1
 boto3==1.44.18
 pyotp==2.12.4
+aiobotocore==3.10.0+omni.1

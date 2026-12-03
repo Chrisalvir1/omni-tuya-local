@@ -26,13 +26,13 @@ replacements = {
     "pyotp==2.10.0": "pyotp==2.12.4",
     "hass-nabucasa==2.9.1": "hass-nabucasa==2.9.1+omni.1",
     "boto3==1.43.117": "boto3==1.44.18",
+    "aiobotocore==3.10.0": "aiobotocore==3.10.0+omni.1",
     "botocore==1.43.117": "botocore==1.44.18+omni.1",
 }
 files = [
     project, root / "requirements.txt", root / "requirements_all.txt",
     root / "homeassistant/package_constraints.txt",
-    root / "homeassistant/components/camera/manifest.json",
-    root / "homeassistant/components/stream/manifest.json",
+    *sorted((root / "homeassistant/components").glob("*/manifest.json")),
     root / "homeassistant/auth/mfa_modules/totp.py",
     root / "homeassistant/auth/mfa_modules/notify.py",
 ]
@@ -41,5 +41,5 @@ for path in files:
     for old, new in replacements.items():
         content = re.sub(re.escape(old) + r"(?![0-9A-Za-z.+-])", new, content)
     if path == project:
-        content = content.replace('version = "2026.12.0"', 'version = "2026.12.0+omni.4"', 1)
+        content = content.replace('version = "2026.12.0"', 'version = "2026.12.0+omni.6"', 1)
     path.write_text(content)

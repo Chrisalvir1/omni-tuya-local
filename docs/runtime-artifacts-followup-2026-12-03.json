@@ -1,0 +1,22 @@
+[
+  {
+    "file": "aiobotocore-3.10.0+omni.1-py3-none-any.whl",
+    "sha256": "80a65def24bda7f4bbadceaf160be4c1cfe5bbc922aee3ff1d98f25b8ea8d8cc",
+    "bytes": 102290
+  },
+  {
+    "file": "botocore-1.44.18+omni.1-py3-none-any.whl",
+    "sha256": "c94777291de75c054d4a048503db5ade8f6449efbf8b5904bea5749498621274",
+    "bytes": 17466109
+  },
+  {
+    "file": "hass_nabucasa-2.9.1+omni.1-py3-none-any.whl",
+    "sha256": "16a2202be1be1662c82360be6c74b38e8142919a13d61c26bd1adb4049e9ea71",
+    "bytes": 104478
+  },
+  {
+    "file": "homeassistant-2026.12.0+omni.6-py3-none-any.whl",
+    "sha256": "ac12b5edafa3a38cc3d0a7a9cc5e7224a5cdc86c81b046e9e9cc3f82e00c10db",
+    "bytes": 22666629
+  }
+]

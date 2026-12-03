@@ -74,9 +74,10 @@ jobs:
       - name: Build adapted Core and install current dependencies
         run: |
           bash scripts/build_runtime.sh
-          python -m pip install dist-runtime/*.whl -r requirements-runtime.txt -r requirements-test.txt
+          python -m pip install dist-runtime/*.whl -r requirements-runtime.txt -r requirements-test.txt -r requirements-aws-test.txt
           python -m pip check
           python scripts/check_runtime.py
+          bash scripts/check_aws_upstream.sh
           pip-audit --format json --output runtime-security.json
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -110,4 +111,5 @@ jobs:
           docker run --rm --entrypoint python omni-runtime:test -c 'import homeassistant, OpenSSL, cryptography, numpy, av, turbojpeg; import custom_components.omni_tuya_local; print(cryptography.__version__)'
           mkdir -p /tmp/omni-config
           echo "homeassistant:" > /tmp/omni-config/configuration.yaml
-          docker run --rm -v /tmp/omni-config:/config --entrypoint python omni-runtime:test -m homeassistant --script check_config --config /config
+          docker run --rm -v /tmp/omni-config:/config omni-runtime:test python -m homeassistant --script check_config --config /config
+          docker run --rm -v /tmp/omni-config:/config omni-runtime:test python -c 'import custom_components.omni_tuya_local; from pathlib import Path; assert Path("/config/custom_components/omni_tuya_local/manifest.json").is_file()'

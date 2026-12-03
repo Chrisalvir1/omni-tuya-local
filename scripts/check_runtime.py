@@ -1,4 +1,5 @@
 """Smoke-test the public library entry points changed by the runtime update."""
+import asyncio
 from datetime import date, datetime, timezone
 from importlib.metadata import version
 
@@ -26,9 +27,11 @@ assert truststore.SSLContext
 import acme.client
 import hass_nabucasa
 import botocore.session
+import aiobotocore.session
+assert asyncio.run(aiobotocore.session.get_session().get_service_model("sts")).service_name == "sts"
 assert acme.client.ClientV2
 assert hass_nabucasa.Cloud
 assert botocore.session.get_session().get_service_model("sts").service_name == "sts"
-for package in ("homeassistant", "hass-nabucasa", "botocore", "cryptography",
+for package in ("homeassistant", "hass-nabucasa", "botocore", "aiobotocore", "cryptography",
                 "pyopenssl", "python-dateutil", "astral", "acme", "httpx2"):
     print(package, version(package))

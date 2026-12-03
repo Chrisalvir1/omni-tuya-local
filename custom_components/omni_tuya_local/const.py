@@ -1,6 +1,6 @@
 DOMAIN = "omni_tuya_local"
 INTEGRATION_VERSION = "1.12.8"
-BUILD_NUMBER = "20261203.02"
+BUILD_NUMBER = "20261203.03"
 
 CONF_REGION = "region"
 CONF_API_KEY = "api_key"
