@@ -35,6 +35,14 @@ class OmniTuyaHumidifier(OmniTuyaEntity, HumidifierEntity):
 
     def __init__(self, coordinator: OmniTuyaLocalCoordinator, config: dict) -> None:
         super().__init__(coordinator, config, "1")
+        self._power = self.product_dp(("switch",), "1")
+        self._target = self.product_dp(("humidity_set",), "2")
+        limits = self.product_values(self._target)
+        scale = limits.get("scale", 0)
+        if "min" in limits:
+            self._attr_min_humidity = limits["min"] / 10 ** scale
+        if "max" in limits:
+            self._attr_max_humidity = limits["max"] / 10 ** scale
         device_type = (config.get("device_type") or "").lower()
         if device_type == "dehumidifier":
             self._attr_device_class = HumidifierDeviceClass.DEHUMIDIFIER
@@ -47,14 +55,14 @@ class OmniTuyaHumidifier(OmniTuyaEntity, HumidifierEntity):
 
     @property
     def is_on(self) -> bool | None:
-        value = self.dps("1")
+        value = self.dps(self._power) if self._power else None
         if value is None:
             return None
         return value is True or value == "on"
 
     @property
     def target_humidity(self) -> int | None:
-        value = self.dps("2")
+        value = self.product_number(self._target)
         if value is None:
             return None
         try:
@@ -63,10 +71,10 @@ class OmniTuyaHumidifier(OmniTuyaEntity, HumidifierEntity):
             return None
 
     async def async_turn_on(self, **kwargs) -> None:
-        await self.coordinator.async_set_status(self.device_id, True, 1)
+        await self.coordinator.async_set_status(self.device_id, True, self.require_product_write(self._power))
 
     async def async_turn_off(self, **kwargs) -> None:
-        await self.coordinator.async_set_status(self.device_id, False, 1)
+        await self.coordinator.async_set_status(self.device_id, False, self.require_product_write(self._power))
 
     async def async_set_humidity(self, humidity: int) -> None:
-        await self.coordinator.async_set_value(self.device_id, 2, humidity)
+        await self.coordinator.async_set_value(self.device_id, self.require_product_write(self._target), self.encode_product_number(self._target, humidity))

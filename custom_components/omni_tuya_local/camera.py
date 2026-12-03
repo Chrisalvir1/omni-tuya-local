@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import asyncio
+import time
 
 from homeassistant.components import ffmpeg
 from homeassistant.components.camera import Camera, CameraEntityFeature
@@ -64,13 +66,17 @@ class OmniTuyaCamera(OmniTuyaEntity, Camera):
         self._attr_unique_id = f"{DOMAIN}_{config['device_id']}_camera"
         self._attr_model = config.get("product_name") or "Tuya IPC"
         Camera.__init__(self)
+        self._renew_task = None
+        self._last_renewal = 0.0
+        self._source_failed = False
 
     @property
     def available(self) -> bool:
         """Use cloud readiness for video; LAN DPS polling does not gate RTSP."""
         cloud_config = getattr(self.coordinator.store, "cloud_config", {}) or {}
         device_config = self.coordinator.get_device_config(self.device_id) or self.config
-        return bool(
+        stream = getattr(self, "stream", None)
+        return (stream is None or stream.available) and bool(
             cloud_config.get(CONF_API_KEY)
             and cloud_config.get(CONF_API_SECRET)
             and (device_config.get("cloud_id") or self.device_id)
@@ -81,16 +87,52 @@ class OmniTuyaCamera(OmniTuyaEntity, Camera):
         cloud_config = getattr(self.coordinator.store, "cloud_config", {}) or {}
         config = self.coordinator.get_device_config(self.device_id) or self.config
         try:
-            return await async_allocate_camera_stream(
+            source = await async_allocate_camera_stream(
                 self.hass,
                 cloud_config.get(CONF_API_KEY, ""),
                 cloud_config.get(CONF_API_SECRET, ""),
                 cloud_config.get(CONF_REGION, DEFAULT_REGION),
                 config.get("cloud_id") or self.device_id,
             )
+            self._source_failed = False
+            return source
         except TuyaCloudError as err:
+            self._source_failed = True
             _LOGGER.warning("Could not allocate Tuya camera stream for %s: %s", self.device_id, err)
             return None
+
+    @property
+    def use_stream_for_stills(self) -> bool:
+        return self.stream is not None
+
+    async def async_create_stream(self):
+        stream = await super().async_create_stream()
+        if stream is not None:
+            stream.set_update_callback(self._stream_updated)
+        return stream
+
+    def _stream_updated(self) -> None:
+        self.async_write_ha_state()
+        if self.stream is None or self.stream.available:
+            return
+        if self._renew_task is not None and not self._renew_task.done():
+            return
+        if time.monotonic() - self._last_renewal < 60:
+            return
+        self._last_renewal = time.monotonic()
+        self._renew_task = self.hass.async_create_task(self._renew_stream())
+
+    async def _renew_stream(self) -> None:
+        source = await self.stream_source()
+        if source and self.stream is not None:
+            self.stream.update_source(source)
+        self.async_write_ha_state()
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._renew_task is not None:
+            self._renew_task.cancel()
+            await asyncio.gather(self._renew_task, return_exceptions=True)
+        await super().async_will_remove_from_hass()
 
     async def async_camera_image(
         self,
@@ -98,6 +140,9 @@ class OmniTuyaCamera(OmniTuyaEntity, Camera):
         height: int | None = None,
     ) -> bytes | None:
         """Return a still image using a newly allocated RTSP URL."""
+        if getattr(self, "stream", None) is not None:
+            from homeassistant.components.camera import async_get_stream_image
+            return await async_get_stream_image(self, width=width, height=height)
         source = await self.stream_source()
         if not source:
             return None

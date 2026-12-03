@@ -105,11 +105,11 @@ class LocalDiscoveryAudit(unittest.IsolatedAsyncioTestCase):
 
     async def test_discovery_fallback_requests_product_ids(self):
         config = {"device_id": "dev", "host": "192.0.2.1", "tuya_functions": [{"dp_id": 101, "code": "switch_1", "type": "Boolean"}]}
-        device = OmniTuyaDevice(Mock(), config)
+        device = OmniTuyaDevice(SimpleNamespace(async_add_executor_job=AsyncMock(side_effect=lambda fn: fn())), config)
         device._tuya = Mock()
         device._tuya.status.return_value = {"dps": {}}
         device._tuya.updatedps.return_value = {"dps": {"101": True}}
-        self.assertEqual(device._sync_status(), {"101": True})
+        self.assertEqual(await device.async_status(), {"101": True})
         device._tuya.updatedps.assert_called_once_with([101])
 
     def test_names_do_not_reclassify_known_actuators(self):

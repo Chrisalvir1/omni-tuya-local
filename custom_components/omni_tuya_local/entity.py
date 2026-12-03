@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+import json
+import math
+import time
+from homeassistant.exceptions import HomeAssistantError
+from .pet_feeder import function_id
+
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -53,6 +59,62 @@ class OmniTuyaEntity(CoordinatorEntity[OmniTuyaLocalCoordinator]):
             ),
         )
 
+    def product_dp(self, codes: tuple[str, ...], legacy: str | None = None) -> str | None:
+        """Resolve product IDs before using explicitly configured legacy mappings."""
+        for function in self.config.get("tuya_functions") or []:
+            if isinstance(function, dict) and function.get("code") in codes and function_id(function):
+                return function_id(function)
+        mapping = self.config.get("dps_map") or {}
+        for dp_id, info in mapping.items():
+            if str(dp_id).isdigit() and isinstance(info, dict) and info.get("code") in codes:
+                return str(dp_id)
+        if not self.config.get("tuya_functions") and legacy in mapping:
+            return legacy
+        return None
+
+    def product_values(self, dp_id: str | None) -> dict:
+        for function in self.config.get("tuya_functions") or []:
+            if function_id(function) == dp_id:
+                values = function.get("values") or {}
+                if isinstance(values, str):
+                    try:
+                        values = json.loads(values)
+                    except ValueError:
+                        return {}
+                return values if isinstance(values, dict) else {}
+        values = (self.config.get("dps_map") or {}).get(dp_id, {})
+        return values if isinstance(values, dict) else {}
+
+    def product_number(self, dp_id: str | None) -> float | None:
+        value = self.dps(dp_id) if dp_id else None
+        if isinstance(value, bool) or value is None:
+            return None
+        try:
+            number = float(value)
+            scale = int(self.product_values(dp_id).get("scale", 0))
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number / 10 ** scale if math.isfinite(number) and 0 <= scale <= 6 else None
+
+    def encode_product_number(self, dp_id: str | None, value: float) -> int:
+        self.require_product_write(dp_id)
+        limits = self.product_values(dp_id)
+        scale = limits.get("scale", 0)
+        if type(scale) is not int or not 0 <= scale <= 6 or not math.isfinite(value):
+            raise HomeAssistantError("Invalid Tuya numeric value or scale")
+        raw = round(value * 10 ** scale)
+        if not limits.get("min", raw) <= raw <= limits.get("max", raw):
+            raise HomeAssistantError("Value is outside this Tuya product's range")
+        return raw
+
+    def require_product_write(self, dp_id: str | None) -> int:
+        if dp_id is None:
+            raise HomeAssistantError("This control requires a verified Tuya product profile")
+        for function in self.config.get("tuya_functions") or []:
+            if function_id(function) == dp_id and function.get("read_only"):
+                raise HomeAssistantError("This Tuya datapoint is read-only")
+        return int(dp_id)
+
     @property
     def available(self) -> bool:
         return self.coordinator.is_available(self.device_id)
@@ -89,6 +151,11 @@ class OmniTuyaEntity(CoordinatorEntity[OmniTuyaLocalCoordinator]):
             "local_key": local_key_masked,
             "poll_interval": config.get("poll_interval"),
             "raw_dps": self.raw_dps,
+            "last_read_age_seconds": (
+                round(time.monotonic() - device.last_status_at, 1)
+                if (device := getattr(self.coordinator, "devices", {}).get(self.device_id))
+                and device.last_status_at else None
+            ),
         }
         # Datos de gateway para sub-devices zigbee/BLE
         if config.get("gateway_id"):

@@ -179,6 +179,10 @@ class OmniTuyaLocalCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.hass,
                     list(inventory.all().values()),
                     full_subnet_scan=not proactive or missing_lan_host,
+                    retry_device_ids={
+                        device_id for device_id, device in self.devices.items()
+                        if device.consecutive_failures >= MAX_POLL_FAILURES
+                    } if not proactive else None,
                 )
                 changed = 0
                 for config in found:

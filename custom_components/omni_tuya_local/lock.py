@@ -32,13 +32,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 class OmniTuyaLock(OmniTuyaEntity, LockEntity):
     @property
     def is_locked(self) -> bool | None:
-        value = self.dps("1")
-        if value is None:
-            return None
-        return not (value is True or value == "unlocked" or value == "on")
+        dp = self.product_dp(("closed_opened", "lock_state"), "1")
+        value = self.dps(dp) if dp else None
+        if value in ("locked", "closed"):
+            return True
+        if value in ("unlocked", "opened", "open"):
+            return False
+        mapping = (self.config.get("dps_map") or {}).get(dp, {})
+        if "locked_value" in mapping and type(value) is type(mapping["locked_value"]):
+            return value == mapping["locked_value"]
+        return None
+
+    async def _set_lock(self, locked: bool) -> None:
+        dp = self.product_dp(("lock_control",), "1")
+        mapping = (self.config.get("dps_map") or {}).get(dp, {})
+        key = "locked_value" if locked else "unlocked_value"
+        if key not in mapping:
+            from homeassistant.exceptions import HomeAssistantError
+            raise HomeAssistantError("Configure verified lock command values before operating this lock")
+        await self.coordinator.async_set_value(self.device_id, self.require_product_write(dp), mapping[key])
 
     async def async_lock(self, **kwargs) -> None:
-        await self.coordinator.async_set_value(self.device_id, 1, False)
+        await self._set_lock(True)
 
     async def async_unlock(self, **kwargs) -> None:
-        await self.coordinator.async_set_value(self.device_id, 1, True)
+        await self._set_lock(False)

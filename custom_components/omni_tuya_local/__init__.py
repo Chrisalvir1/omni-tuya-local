@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 from homeassistant.components import websocket_api
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service import async_register_admin_service
 
 from .camera_webrtc import async_allocate_webrtc
 from .cloud import async_allocate_camera_stream, async_fetch_cloud_devices
@@ -49,6 +50,13 @@ from .coordinator import OmniTuyaLocalCoordinator
 from .discovery import async_scan_network
 from .storage import TuyaDeviceStore
 from .registry import device_for_entry
+
+def _public_device(config: dict) -> dict:
+    return {key: config[key] for key in (
+        "device_id", "name", "host", "ip", "version", "domain", "device_type",
+        "product_name", "category", "synced",
+    ) if key in config}
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -465,7 +473,7 @@ def _async_register_services(hass: HomeAssistant, entry_id: str) -> None:
         updated["ip"] = host
         stored = await coord.store.add(updated)
         await coord.async_reload_devices()
-        return {"device": stored}
+        return {"device": _public_device(stored)}
 
     async def set_device_domain(call: ServiceCall) -> dict[str, Any]:
         device_id = call.data[CONF_DEVICE_ID]
@@ -478,7 +486,7 @@ def _async_register_services(hass: HomeAssistant, entry_id: str) -> None:
         stored = await coord.store.add(updated)
         await async_cleanup_device_entities(hass, coord)
         await coord.async_reload_devices()
-        return {"device": stored}
+        return {"device": _public_device(stored)}
 
     async def set_device_type(call: ServiceCall) -> dict[str, Any]:
         device_id = call.data[CONF_DEVICE_ID]
@@ -491,7 +499,7 @@ def _async_register_services(hass: HomeAssistant, entry_id: str) -> None:
         stored = await coord.store.add(updated)
         await async_cleanup_device_entities(hass, coord)
         await coord.async_reload_devices()
-        return {"device": stored}
+        return {"device": _public_device(stored)}
 
     async def scan_network(call: ServiceCall) -> dict[str, Any]:
         store = TuyaDeviceStore(hass)
@@ -507,7 +515,7 @@ def _async_register_services(hass: HomeAssistant, entry_id: str) -> None:
             for coord in _coordinators(hass):
                 await coord.async_reload_devices()
 
-        return {"found": len(found), "updated": added, "devices": found}
+        return {"found": len(found), "updated": added, "devices": [_public_device(device) for device in found]}
 
     async def sync_cloud(call: ServiceCall) -> dict[str, Any]:
         store = TuyaDeviceStore(hass)
@@ -644,29 +652,29 @@ def _async_register_services(hass: HomeAssistant, entry_id: str) -> None:
             "dps": dps,
         }
 
-    hass.services.async_register(DOMAIN, SERVICE_ADD_DEVICE, add_device, schema=ADD_DEVICE_SCHEMA)
-    hass.services.async_register(DOMAIN, SERVICE_REMOVE_DEVICE, remove_device, schema=REMOVE_DEVICE_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, SERVICE_SET_DEVICE_IP, set_device_ip,
+    async_register_admin_service(hass, DOMAIN, SERVICE_ADD_DEVICE, add_device, schema=ADD_DEVICE_SCHEMA)
+    async_register_admin_service(hass, DOMAIN, SERVICE_REMOVE_DEVICE, remove_device, schema=REMOVE_DEVICE_SCHEMA)
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_SET_DEVICE_IP, set_device_ip,
         schema=SET_DEVICE_IP_SCHEMA, supports_response=SupportsResponse.ONLY,
     )
-    hass.services.async_register(
-        DOMAIN, SERVICE_SET_DEVICE_DOMAIN, set_device_domain,
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_SET_DEVICE_DOMAIN, set_device_domain,
         schema=SET_DEVICE_DOMAIN_SCHEMA, supports_response=SupportsResponse.ONLY,
     )
-    hass.services.async_register(
-        DOMAIN, SERVICE_SET_DEVICE_TYPE, set_device_type,
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_SET_DEVICE_TYPE, set_device_type,
         schema=SET_DEVICE_TYPE_SCHEMA, supports_response=SupportsResponse.ONLY,
     )
-    hass.services.async_register(
-        DOMAIN, SERVICE_SCAN_NETWORK, scan_network,
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_SCAN_NETWORK, scan_network,
         supports_response=SupportsResponse.OPTIONAL,
     )
-    hass.services.async_register(
-        DOMAIN, SERVICE_SYNC_CLOUD, sync_cloud,
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_SYNC_CLOUD, sync_cloud,
         schema=SYNC_CLOUD_SCHEMA, supports_response=SupportsResponse.OPTIONAL,
     )
-    hass.services.async_register(DOMAIN, SERVICE_RELOAD_DEVICES, reload_devices)
+    async_register_admin_service(hass, DOMAIN, SERVICE_RELOAD_DEVICES, reload_devices)
     hass.services.async_register(
         DOMAIN, SERVICE_DIAGNOSTICS, diagnostics,
         supports_response=SupportsResponse.ONLY,

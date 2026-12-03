@@ -1,0 +1,11 @@
+FROM python:3.14.10-slim
+LABEL io.hass.type="core"
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libturbojpeg0 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY dist-runtime/ /tmp/omni-wheels/
+COPY requirements-latest.txt requirements-runtime.txt /tmp/omni-requirements/
+RUN python -m pip install --no-cache-dir pip==26.3 /tmp/omni-wheels/*.whl -r /tmp/omni-requirements/requirements-runtime.txt \
+    && python -m pip check
+COPY custom_components/omni_tuya_local /config/custom_components/omni_tuya_local
+WORKDIR /config
+CMD ["python", "-m", "homeassistant", "--config", "/config"]

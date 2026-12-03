@@ -357,7 +357,7 @@ class TestSwitchController(unittest.IsolatedAsyncioTestCase):
         success = await dev.async_set_status(True, 1)
         self.assertTrue(success)
         self.assertTrue(dev.dps.get("1"))
-        self.assertTrue(dev.available)
+        self.assertFalse(dev.available)
 
 
 if __name__ == "__main__":

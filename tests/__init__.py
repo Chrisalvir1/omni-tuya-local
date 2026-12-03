@@ -63,6 +63,7 @@ for mod_name in [
     "homeassistant.exceptions",
     "homeassistant.helpers",
     "homeassistant.helpers.config_validation",
+    "homeassistant.helpers.service",
     "homeassistant.helpers.device_registry",
     "homeassistant.helpers.entity",
     "homeassistant.helpers.entity_platform",
@@ -210,3 +211,11 @@ if not isinstance(sys.modules["homeassistant.exceptions"].HomeAssistantError, ty
     class HomeAssistantError(Exception):
         pass
     sys.modules["homeassistant.exceptions"].HomeAssistantError = HomeAssistantError
+
+
+if isinstance(sys.modules["homeassistant.helpers.service"], MagicMock):
+    def async_register_admin_service(hass, domain, service, handler, schema=None,
+                                     supports_response=None, **kwargs):
+        hass.services.async_register(domain, service, handler, schema=schema,
+                                     supports_response=supports_response, **kwargs)
+    sys.modules["homeassistant.helpers.service"].async_register_admin_service = async_register_admin_service

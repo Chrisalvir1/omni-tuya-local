@@ -62,6 +62,7 @@ class OmniTuyaDevice:
         self._inflight_io_future: asyncio.Future[Any] | None = None
         self._consecutive_failures: int = 0
         self._last_error_detail: str = ""
+        self.last_command_error = ""
         self._runtime_version: str | None = None
         self._detected_protocol_version: str | None = None
         self._probed_config_version: str = ""
@@ -203,7 +204,7 @@ class OmniTuyaDevice:
                 version=float(effective_version),
             )
             device.set_socketPersistent(False)
-            device.set_socketTimeout(1.5 if self.is_sleep_device else 3.0)
+            device.set_socketTimeout(1.5 if self.is_sleep_device else 2.0)
             device.set_socketRetryLimit(1)
         return device
 
@@ -226,14 +227,10 @@ class OmniTuyaDevice:
             self._last_error_detail = ""
             return dict(raw["dps"])
 
-        # Fallback para enchufes/tomacorrientes que no responden a DP_QUERY (cmd 10)
-        try:
-            upd = device.updatedps(query_dps_ids(self.config.as_dict()))
-            if self._status_dps(upd):
-                self._last_error_detail = ""
-                return dict(upd["dps"])
-        except Exception:
-            pass
+        code = str(raw.get("Err", "")) if isinstance(raw, dict) else ""
+        if code in {"901", "902", "904", "905", "914"}:
+            self._last_error_detail = self._response_error(raw)
+            return None
 
         if raw and isinstance(raw, dict):
             self._last_error_detail = self._response_error(raw)
@@ -242,6 +239,22 @@ class OmniTuyaDevice:
             self._last_error_detail = "No usable LAN state response"
             _LOGGER.debug("Tuya device %s status returned empty response: %s", self.device_id, self._last_error_detail)
         return None
+
+    @_serialize_lan_io
+    def _sync_updatedps(self):
+        response = self._get_or_build_tuya().updatedps(query_dps_ids(self.config.as_dict()))
+        if self._status_dps(response):
+            self._last_error_detail = ""
+            return dict(response["dps"])
+        self._last_error_detail = "updatedps: " + self._response_error(response)
+        return None
+
+    async def _read_status(self, timeout: float, *, fallback: bool = True):
+        result = await self._run_lan_io(self._sync_status, timeout)
+        network_error = any(code in self._last_error_detail for code in ("901", "902", "904", "905", "914"))
+        if result is not None or network_error or not fallback:
+            return result
+        return await self._run_lan_io(self._sync_updatedps, timeout)
 
     @staticmethod
     def _status_dps(raw: Any) -> bool:
@@ -306,7 +319,7 @@ class OmniTuyaDevice:
             self._available = True
             return
 
-        detail = str(reason) or "LAN request timed out or returned no response"
+        detail = (str(reason) if reason is not None else "") or "LAN request timed out or returned no response"
         self._last_error_detail = detail
         self._consecutive_failures += 1
 
@@ -403,6 +416,7 @@ class OmniTuyaDevice:
         briefly on the event loop instead of dispatching another thread that
         would block an executor worker.
         """
+        deadline = time.monotonic() + timeout
         inflight = self._inflight_io_future
         if inflight is not None and not inflight.done():
             try:
@@ -414,10 +428,13 @@ class OmniTuyaDevice:
             except Exception:
                 pass
 
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise asyncio.TimeoutError("LAN request expired before dispatch")
         fut = asyncio.ensure_future(self.hass.async_add_executor_job(func))
         self._inflight_io_future = fut
         try:
-            return await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
+            return await asyncio.wait_for(asyncio.shield(fut), timeout=remaining)
         finally:
             if fut.done() and self._inflight_io_future is fut:
                 self._inflight_io_future = None
@@ -432,7 +449,7 @@ class OmniTuyaDevice:
             if self.is_sleep_device:
                 # Dispositivo a batería en reposo: realizar sondeo rápido sin bloquear el hilo
                 try:
-                    dps = await self._run_lan_io(self._sync_status, _TUYA_TIMEOUT)
+                    dps = await self._read_status(_TUYA_TIMEOUT, fallback=False)
                     if dps is not None:
                         self._mark_online()
                         self._merge_dps(dps)
@@ -452,7 +469,7 @@ class OmniTuyaDevice:
                     )
                     return self.dps
                 try:
-                    dps = await self._run_lan_io(self._sync_status, poll_timeout)
+                    dps = await self._read_status(poll_timeout)
                     if dps is not None:
                         previous_dps = dict(self._last_dps)
                         self._merge_dps(dps)
@@ -514,8 +531,10 @@ class OmniTuyaDevice:
     ) -> bool:
         """Execute an interactive device command with priority over polling."""
         self._pending_commands += 1
+        timeout = 25 if self.config.is_sub_device else _COMMAND_TIMEOUT
+        deadline = time.monotonic() + timeout
         try:
-            async with self._command_lock:
+            async with asyncio.timeout(timeout), self._command_lock:
                 if not self.config.has_host:
                     _LOGGER.error(
                         "Device %s has no IP — cannot send %s",
@@ -523,23 +542,19 @@ class OmniTuyaDevice:
                         error_label,
                     )
                     return False
-                timeout = 25 if self.config.is_sub_device else _COMMAND_TIMEOUT
                 try:
-                    response = await self._run_lan_io(sync_fn, timeout)
+                    response = await self._run_lan_io(sync_fn, max(0, deadline - time.monotonic()))
                     if not self._command_accepted(response):
                         raise ConnectionError(self._response_error(response))
                     self._apply_command_ack(response, expected_dps)
-                    self._mark_online()
+                    self.last_command_error = ""
                     return True
                 except asyncio.TimeoutError:
                     if timeout_is_error_msg:
                         _LOGGER.error("%s %s", timeout_is_error_msg, self.device_id)
-                        self._mark_failure(timeout_is_error_msg)
+                        self.last_command_error = timeout_is_error_msg
                     else:
-                        self._last_error_detail = (
-                            "Command response timed out; result unconfirmed"
-                        )
-                        self._mark_failure(self._last_error_detail)
+                        self.last_command_error = "Command response timed out; result unconfirmed"
                     self._invalidate_client()
                     return False
                 except Exception as err:
@@ -547,8 +562,11 @@ class OmniTuyaDevice:
                         "%s failed for %s: %s", error_label, self.device_id, err
                     )
                     self._invalidate_client()
-                    self._mark_failure(err)
+                    self.last_command_error = self._response_error({}) if not str(err) else str(err)
                     return False
+        except asyncio.TimeoutError:
+            self.last_command_error = "Command expired while queued; result unconfirmed"
+            return False
         finally:
             self._pending_commands = max(0, self._pending_commands - 1)
 
@@ -589,9 +607,9 @@ class OmniTuyaDevice:
                 @_serialize_lan_io
                 def _get_raw(device):
                     return device._get_or_build_tuya().status()
-                raw = await asyncio.wait_for(
-                    self.hass.async_add_executor_job(_get_raw, self),
-                    timeout=45 if self.config.is_sub_device else _TUYA_TIMEOUT,
+                raw = await self._run_lan_io(
+                    lambda: _get_raw(self),
+                    45 if self.config.is_sub_device else _TUYA_TIMEOUT,
                 )
                 if raw and isinstance(raw, dict):
                     return raw
@@ -599,7 +617,7 @@ class OmniTuyaDevice:
             except Exception as err:
                 _LOGGER.debug("fetch_raw_dps error for %s: %s", self.device_id, err)
                 self._invalidate_client()
-                return {"error": str(err)}
+                return {"error": str(err) or "LAN diagnostic timed out"}
 
     @_serialize_lan_io
     def close(self) -> None:

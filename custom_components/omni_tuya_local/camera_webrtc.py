@@ -31,6 +31,7 @@ def allocate_webrtc(client: Any, device_id: str, *, capabilities_only: bool = Fa
     # Chat mode 1 or 2 can carry outgoing speech; hardware ID 2 is the speaker.
     speaker_available = (
         config.get("supports_webrtc") is True
+        and bool(config.get("auth") and config.get("moto_id"))
         and isinstance(modes, list) and (1 in modes or 2 in modes)
         and isinstance(hardware, list) and 2 in hardware
     )

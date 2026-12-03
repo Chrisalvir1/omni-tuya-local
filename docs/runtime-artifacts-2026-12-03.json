@@ -1,0 +1,17 @@
+[
+  {
+    "file": "botocore-1.44.18+omni.1-py3-none-any.whl",
+    "sha256": "3bbcf1b0501360902c48dc1583894cee3e63a848f3edc42f627c93f9a66ee195",
+    "bytes": 17466109
+  },
+  {
+    "file": "hass_nabucasa-2.9.1+omni.1-py3-none-any.whl",
+    "sha256": "faff6668ef0f8086765a0ff847cef1698a6939cbd6574a724782dfee73e3e0d9",
+    "bytes": 104478
+  },
+  {
+    "file": "homeassistant-2026.12.0+omni.4-py3-none-any.whl",
+    "sha256": "0f02dab1e2085926e8ca2de2431d536f7eab658ef0f3bc4d212be437574f165a",
+    "bytes": 22666594
+  }
+]

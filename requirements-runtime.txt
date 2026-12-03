@@ -1,0 +1,22 @@
+-r requirements-latest.txt
+acme==5.10.0
+astral==3.2
+bcrypt==5.1.0
+cronsim==2.9
+httpcore2==2.17.1
+httpx2==2.17.1
+python-dateutil==4.0.0
+PyYAML==6.0.4
+truststore==0.10.5
+uv==0.13.12
+HAP-python==5.2.0
+homekit-audio-proxy==1.2.1
+PyQRCode==1.2.1
+base36==0.1.1
+numpy==2.5.5
+av==19.0.2
+ha-ffmpeg==3.2.2
+PyTurboJPEG==2.6.1
+pyOpenSSL==26.5.1
+boto3==1.44.18
+pyotp==2.12.4

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import socket
+from ipaddress import IPv4Interface
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -18,26 +19,33 @@ def _mac_token(value: Any) -> str:
     return token if len(token) == 12 else ""
 
 
-def get_local_ip() -> str:
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        sock.connect(("8.8.8.8", 1))
-        return sock.getsockname()[0]
-    except Exception:
-        return "127.0.0.1"
-    finally:
-        sock.close()
+async def _async_scan_hosts(hass: HomeAssistant) -> set[str]:
+    """Enumerate small enabled LANs using their actual prefixes."""
+    from homeassistant.components.network import async_get_adapters
+
+    hosts: set[str] = set()
+    for adapter in await async_get_adapters(hass):
+        if not adapter["enabled"]:
+            continue
+        for address in adapter["ipv4"]:
+            if not normalize_lan_ipv4(address["address"]):
+                continue
+            interface = IPv4Interface((address["address"], address["network_prefix"]))
+            if interface.network.num_addresses > 1024:
+                continue  # On large networks, use UDP announcements and known endpoints.
+            hosts.update(str(host) for host in interface.network.hosts() if host != interface.ip)
+    return hosts
 
 
 async def async_scan_network(
     hass: HomeAssistant,
     registry_devices: list[dict[str, Any]] | None = None,
     full_subnet_scan: bool = True,
+    *,
+    retry_device_ids: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     registry_devices = registry_devices or []
     found_devices: dict[str, dict[str, Any]] = {}
-    local_ip = get_local_ip()
-    subnet = ".".join(local_ip.split(".")[:-1])
 
     # The integration keeps a long-lived listener on Tuya's broadcast ports.
     # TinyTuya's ``deviceScan`` opens those same ports without SO_REUSEADDR,
@@ -91,7 +99,7 @@ async def async_scan_network(
                         "ip": ip,
                         "device_id": real_id,
                         "name": f"Tuya {real_id[:5]}",
-                        "version": str(info.get("ver") or 3.3),
+                        "version": str(info["ver"]) if info.get("ver") else "",
                         "mac": info.get("mac") or info.get("mac_address") or "",
                     }
         except Exception as err:
@@ -101,12 +109,12 @@ async def async_scan_network(
             "Skipping TinyTuya scan because Omni Tuya owns UDP ports 6666/6667"
         )
 
-    known_without_host = [
+    needs_identification = [
         device
         for device in registry_devices
-        if not TuyaDeviceConfig.from_dict(device).has_host
-        and not TuyaDeviceConfig.from_dict(device).is_sub_device
-        and (device.get("local_key") or device.get("gateway_local_key"))
+        if not (model := TuyaDeviceConfig.from_dict(device)).is_sub_device
+        and model.local_key
+        and (not model.has_host or model.device_id in (retry_device_ids or ()))
     ]
     ips_to_check = set(udp_data.keys())
     ips_to_check.update(
@@ -114,8 +122,8 @@ async def async_scan_network(
         for device in registry_devices
         if (host := normalize_lan_ipv4(device.get("host") or device.get("ip")))
     )
-    if full_subnet_scan and (not found_devices or known_without_host):
-        ips_to_check.update(f"{subnet}.{idx}" for idx in range(1, 255))
+    if full_subnet_scan and (not found_devices or needs_identification):
+        ips_to_check.update(await _async_scan_hosts(hass))
 
     semaphore = asyncio.Semaphore(50)
 
@@ -140,23 +148,26 @@ async def async_scan_network(
     await asyncio.gather(*(_check(ip) for ip in ips_to_check))
 
     # A port-6668 handshake only proves a Tuya service is listening; it does
-    # not identify which inventory record owns that IP. When a saved device
-    # has no LAN address, authenticate candidate endpoints with its existing
-    # local key so recovery can safely associate the address by real DPS data.
-    if known_without_host:
+    # not identify which inventory record owns that IP. Authenticate candidates
+    # for missing or failed addresses before associating them with saved devices.
+    if needs_identification:
+        healthy_hosts = {
+            model.effective_host
+            for device in registry_devices
+            if device not in needs_identification
+            and (model := TuyaDeviceConfig.from_dict(device)).has_host
+        }
         candidates = [
             ip for ip, device in found_devices.items()
-            if str(device.get("device_id", "")).startswith("unknown_")
+            if ip not in healthy_hosts and str(device.get("device_id", "")).startswith("unknown_")
         ]
 
         def _identify(ip: str) -> dict[str, Any] | None:
             import tinytuya
 
-            for known in known_without_host:
+            for known in needs_identification:
                 try:
                     model = TuyaDeviceConfig.from_dict(known)
-                    if model.is_sub_device:
-                        continue
                     dev_id = model.lan_device_id
                     local_key = model.local_key
                     if not dev_id or not local_key:
@@ -200,6 +211,10 @@ async def async_scan_network(
             if device:
                 found_devices[device["host"]] = device
 
+    confirmed_ids = {
+        device["device_id"] for device in found_devices.values()
+        if not device["device_id"].startswith("unknown_")
+    }
     final: list[dict[str, Any]] = []
     for ip, device in found_devices.items():
         match = next(
@@ -208,7 +223,13 @@ async def async_scan_network(
                 for known in registry_devices
                 if (
                     device["device_id"] in (known.get("device_id"), known.get("lan_device_id"), known.get("cloud_id"))
-                    or (device["device_id"].startswith("unknown_") and ip in (known.get("host"), known.get("ip")))
+                    or (
+                        device["device_id"].startswith("unknown_")
+                        and not confirmed_ids.intersection(
+                            (known.get("device_id"), known.get("lan_device_id"), known.get("cloud_id"))
+                        )
+                        and ip in (known.get("host"), known.get("ip"))
+                    )
                     or (
                         _mac_token(known.get("mac"))
                         and _mac_token(known.get("mac")) == _mac_token(device.get("mac"))
@@ -224,6 +245,12 @@ async def async_scan_network(
                 "ip": ip,
                 "synced": True,
             })
+            if not device["device_id"].startswith("unknown_"):
+                advertised_id = device["device_id"]
+                if advertised_id not in (match.get("device_id"), match.get("cloud_id")):
+                    merged["lan_device_id"] = advertised_id
+                if device.get("version") in {"3.1", "3.2", "3.3", "3.4", "3.5"}:
+                    merged["version"] = device["version"]
             if device.get("mac") and not merged.get("mac"):
                 merged["mac"] = device["mac"]
             final.append(merged)

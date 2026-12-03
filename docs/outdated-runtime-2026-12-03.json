@@ -1,0 +1,68 @@
+[
+  {
+    "name": "acme",
+    "version": "5.7.0",
+    "latest_version": "5.10.0",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "astral",
+    "version": "2.2",
+    "latest_version": "3.2",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "bcrypt",
+    "version": "5.0.0",
+    "latest_version": "5.1.0",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "cronsim",
+    "version": "2.8",
+    "latest_version": "2.9",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "httpcore2",
+    "version": "2.14.0",
+    "latest_version": "2.17.1",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "httpx2",
+    "version": "2.14.0",
+    "latest_version": "2.17.1",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "pip",
+    "version": "26.2.2",
+    "latest_version": "26.3",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "python-dateutil",
+    "version": "2.9.0.post0",
+    "latest_version": "4.0.0",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "PyYAML",
+    "version": "6.0.3",
+    "latest_version": "6.0.4",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "truststore",
+    "version": "0.10.4",
+    "latest_version": "0.10.5",
+    "latest_filetype": "wheel"
+  },
+  {
+    "name": "uv",
+    "version": "0.13.8",
+    "latest_version": "0.13.12",
+    "latest_filetype": "wheel"
+  }
+]

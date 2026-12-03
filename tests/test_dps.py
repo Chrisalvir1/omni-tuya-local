@@ -90,7 +90,7 @@ class TestDps(unittest.TestCase):
             def has_service(self, domain, name):
                 return self.registered
 
-            def async_register(self, domain, name, handler, **kwargs):
+            def async_register(self, domain, name, handler, schema=None, supports_response=None, **kwargs):
                 self.registered = True
                 if domain == "omni_tuya_local" and name == "diagnostics":
                     self.handler = handler

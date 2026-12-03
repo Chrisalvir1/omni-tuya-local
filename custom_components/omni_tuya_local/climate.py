@@ -4,6 +4,7 @@ from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityFeature,
     HVACMode,
+    HVACAction,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PRECISION_WHOLE, UnitOfTemperature
@@ -28,6 +29,8 @@ _TUYA_TO_HA_MODE = {
     "fan_only": HVACMode.FAN_ONLY,
     "dry": HVACMode.DRY,
 }
+_TUYA_TO_HA_MODE.update({"cold": HVACMode.COOL, "hot": HVACMode.HEAT,
+                         "wind": HVACMode.FAN_ONLY, "wet": HVACMode.DRY})
 _HA_TO_TUYA_MODE = {v: k for k, v in _TUYA_TO_HA_MODE.items()}
 
 
@@ -70,93 +73,114 @@ class OmniTuyaClimate(OmniTuyaEntity, ClimateEntity):
 
     def __init__(self, coordinator: OmniTuyaLocalCoordinator, config: dict) -> None:
         super().__init__(coordinator, config, "1")
-        dps_map = config.get("dps_map") or {}
-        # Temperaturas mín/máx configurables desde dps_map o defaults seguros
-        self._attr_min_temp = float(
-            (dps_map.get("temp_min") or {}).get("value", 16)
-            if isinstance(dps_map.get("temp_min"), dict)
-            else dps_map.get("temp_min", 16)
-        )
-        self._attr_max_temp = float(
-            (dps_map.get("temp_max") or {}).get("value", 30)
-            if isinstance(dps_map.get("temp_max"), dict)
-            else dps_map.get("temp_max", 30)
-        )
+        self._power = self.product_dp(("switch",), "1")
+        self._mode = self.product_dp(("mode",), "2")
+        self._current = self.product_dp(("temp_current",), "3")
+        self._target = self.product_dp(("temp_set",), "4")
+        self._fan = self.product_dp(("fan_speed_enum", "windspeed"), "5")
+        self._preset = self.product_dp(("preset",), "8")
+        self._swing = self.product_dp(("switch_vertical",))
+        self._status = self.product_dp(("work_status",))
+        self._mode_commands = {
+            _TUYA_TO_HA_MODE[item]: item
+            for item in self.product_values(self._mode).get("range", [])
+            if item in _TUYA_TO_HA_MODE
+        }
+        self._attr_hvac_modes = [HVACMode.OFF, *self._mode_commands]
+        self._attr_fan_modes = self.product_values(self._fan).get("range", [])
+        self._attr_preset_modes = self.product_values(self._preset).get("range", [])
+        values = self.product_values(self._target)
+        scale = values.get("scale", 0)
+        for field, attr in (("min", "_attr_min_temp"), ("max", "_attr_max_temp"),
+                            ("step", "_attr_target_temperature_step")):
+            if type(values.get(field)) in (int, float):
+                setattr(self, attr, values[field] / 10 ** scale)
 
     @property
     def supported_features(self) -> ClimateEntityFeature:
-        features = ClimateEntityFeature.TARGET_TEMPERATURE
-        if self.dps(_DPS_FAN_SPEED) is not None:
-            features |= ClimateEntityFeature.FAN_MODE
-        if self.dps(_DPS_PRESET) is not None:
-            features |= ClimateEntityFeature.PRESET_MODE
+        features = ClimateEntityFeature(0)
+        for dp, feature in (
+            (self._target, ClimateEntityFeature.TARGET_TEMPERATURE),
+            (self._fan, ClimateEntityFeature.FAN_MODE),
+            (self._preset, ClimateEntityFeature.PRESET_MODE),
+            (self._swing, ClimateEntityFeature.SWING_MODE),
+        ):
+            if dp and not any(function.get("read_only") and str(function.get("dp_id")) == dp
+                              for function in self.config.get("tuya_functions") or []):
+                features |= feature
         return features
 
     @property
-    def hvac_mode(self) -> HVACMode:
-        power = self.dps(_DPS_POWER)
-        if power is False or power == "off" or power == "false":
+    def hvac_mode(self) -> HVACMode | None:
+        if self._power and self.dps(self._power) is False:
             return HVACMode.OFF
-        mode = str(self.dps(_DPS_MODE) or "auto").lower()
-        return _TUYA_TO_HA_MODE.get(mode, HVACMode.AUTO)
+        return _TUYA_TO_HA_MODE.get(self.dps(self._mode)) if self._mode else None
+
+    @property
+    def hvac_action(self) -> HVACAction | None:
+        return {"heating": HVACAction.HEATING, "cooling": HVACAction.COOLING,
+                "ventilation": HVACAction.FAN, "off": HVACAction.OFF}.get(
+                    self.dps(self._status)) if self._status else None
 
     @property
     def native_current_temperature(self) -> float | None:
-        val = self.dps(_DPS_TEMP_CURRENT)
-        if val is None:
-            return None
-        try:
-            return float(val) / 10 if float(val) > 100 else float(val)
-        except (TypeError, ValueError):
-            return None
+        return self.product_number(self._current)
 
     @property
     def native_target_temperature(self) -> float | None:
-        val = self.dps(_DPS_TEMP_TARGET)
-        if val is None:
-            return None
-        try:
-            return float(val) / 10 if float(val) > 100 else float(val)
-        except (TypeError, ValueError):
-            return None
-
-    if not hasattr(ClimateEntity, "native_temperature_unit"):
-        current_temperature = native_current_temperature
-        target_temperature = native_target_temperature
+        return self.product_number(self._target)
 
     @property
     def fan_mode(self) -> str | None:
-        return self.dps(_DPS_FAN_SPEED)
+        return self.dps(self._fan) if self._fan else None
 
     @property
     def preset_mode(self) -> str | None:
-        val = self.dps(_DPS_PRESET)
-        return str(val) if val is not None else "none"
+        return self.dps(self._preset) if self._preset else None
+
+    @property
+    def swing_modes(self) -> list[str] | None:
+        return ["off", "on"] if self._swing else None
+
+    @property
+    def swing_mode(self) -> str | None:
+        value = self.dps(self._swing) if self._swing else None
+        return ("on" if value else "off") if isinstance(value, bool) else None
 
     async def async_set_temperature(self, **kwargs) -> None:
         if "temperature" in kwargs:
-            val = kwargs["temperature"]
-            raw_target = self.dps(_DPS_TEMP_TARGET)
-            try:
-                send_val = int(val * 10) if raw_target is not None and float(raw_target) > 100 else int(val)
-            except (TypeError, ValueError):
-                send_val = int(val)
-            await self.coordinator.async_set_value(self.device_id, int(_DPS_TEMP_TARGET), send_val)
+            dp = self.require_product_write(self._target)
+            raw = self.encode_product_number(self._target, kwargs["temperature"])
+            await self.coordinator.async_set_value(self.device_id, dp, raw)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        from homeassistant.exceptions import HomeAssistantError
+        power = self.require_product_write(self._power)
         if hvac_mode == HVACMode.OFF:
-            await self.coordinator.async_set_status(self.device_id, False, 1)
+            await self.coordinator.async_set_status(self.device_id, False, power)
             return
-        tuya_mode = _HA_TO_TUYA_MODE.get(hvac_mode, "auto")
-        await self.coordinator.async_set_values(
-            self.device_id,
-            {1: True, int(_DPS_MODE): tuya_mode}
-        )
+        if hvac_mode not in self._mode_commands:
+            raise HomeAssistantError("Unsupported Tuya HVAC mode")
+        await self.coordinator.async_set_values(self.device_id, {
+            power: True, self.require_product_write(self._mode): self._mode_commands[hvac_mode],
+        })
+
+    async def _set_option(self, dp: str | None, value: str) -> None:
+        from homeassistant.exceptions import HomeAssistantError
+        if value not in self.product_values(dp).get("range", []):
+            raise HomeAssistantError("Unsupported Tuya option")
+        await self.coordinator.async_set_value(self.device_id, self.require_product_write(dp), value)
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
-        await self.coordinator.async_set_value(self.device_id, int(_DPS_FAN_SPEED), fan_mode)
+        await self._set_option(self._fan, fan_mode)
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
-        if preset_mode == "none":
-            return
-        await self.coordinator.async_set_value(self.device_id, int(_DPS_PRESET), preset_mode)
+        await self._set_option(self._preset, preset_mode)
+
+    async def async_set_swing_mode(self, swing_mode: str) -> None:
+        from homeassistant.exceptions import HomeAssistantError
+        if swing_mode not in ("off", "on"):
+            raise HomeAssistantError("Unsupported swing mode")
+        await self.coordinator.async_set_status(
+            self.device_id, swing_mode == "on", self.require_product_write(self._swing),
+        )

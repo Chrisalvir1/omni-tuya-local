@@ -1,7 +1,11 @@
-# Omni Tuya Local 1.12.8 · runtime adaptado
+# Omni Tuya Local 1.12.8 · candidata con runtime adaptado
 
-Esta candidata exige cryptography 51.0.0. Se entrega con Core 2026.12.0+omni.1, compilado desde la fuente oficial con pyOpenSSL 26.5.1, NumPy 2.5.5 y PyTurboJPEG 2.6.1. El Core oficial 2026.12.0 tiene requisitos diferentes y necesita esta adaptación para instalar el conjunto.
+Actualiza las dependencias principales, las once actualizaciones adicionales detectadas y PyOTP a 2.12.4. Requiere Core 2026.12.0+omni.4 con Nabu Casa y Botocore adaptados. Los tres wheels se construyen desde fuentes nuevas mediante scripts del proyecto.
 
-TinyTuya 1.21.2, requests 2.34.2, colorama 0.4.6 y PyAV 19.0.2 completan las dependencias actualizadas. CI construye el runtime adaptado y ejecuta las pruebas de Omni con las versiones nuevas.
+Las acciones de configuración exigen administrador y devuelven solo campos públicos. Los controles de cerraduras, clima, cortinas, ventiladores y humedad requieren un perfil de producto o un mapa explícito. Los controles heredados que carezcan de ese perfil necesitan completar su configuración antes de aceptar órdenes.
 
-Verificación local: 125 pruebas unitarias, 19 contratos con Core adaptado y 434 pruebas pyOpenSSL aprobadas. Una prueba Linux se omite en macOS. Los resultados de instalación y reproducción física se documentan por separado.
+Se corrigen escalas numéricas, estados desconocidos, separación de fallos LAN/órdenes, diagnóstico de trabajos activos, recuperación de direcciones y renovación de fuentes de cámara.
+
+Verificación local: 125 pruebas unitarias en cada entorno y 26 contratos con Core, 411 pruebas de Botocore, pip check y Ruff aprobados. La consulta de versiones del entorno devuelve cero actualizaciones pendientes. Auditoría sin vulnerabilidades conocidas en los paquetes consultables, con tres distribuciones locales omitidas del catálogo.
+
+El workflow exige validación antes de publicar prereleases. Las pruebas Docker AMD64/ARM64 están preparadas, pero aún no se ejecutaron. Permanecen pendientes la instalación en HA OS, la validación de otras integraciones, las pruebas físicas en Casa y la implementación del retorno WebRTC nativo de la interfaz HA. El reporte completo distingue estos puntos de las reparaciones verificadas.

@@ -44,6 +44,11 @@ class OmniTuyaFan(OmniTuyaEntity, FanEntity):
 
     def __init__(self, coordinator: OmniTuyaLocalCoordinator, config: dict) -> None:
         super().__init__(coordinator, config, "1")
+        self._power = self.product_dp(("switch",), "1")
+        self._speed = self.product_dp(("fan_speed_enum", "windspeed"), "3")
+        self._oscillation = self.product_dp(("switch_horizontal", "switch_vertical"), "8")
+        self._speeds = self.product_values(self._speed).get("range", [])
+        self._attr_speed_count = max(1, len(self._speeds))
         device_type = config.get("device_type") or "fan"
         self._homekit_fan_type = HOMEKIT_FAN_TYPES.get(device_type, "fan")
 
@@ -67,14 +72,14 @@ class OmniTuyaFan(OmniTuyaEntity, FanEntity):
         return features
 
     def _has_speed_dps(self) -> bool:
-        return _DPS_SPEED in self.raw_dps or _DPS_SPEED in (self.config.get("dps_map") or {})
+        return bool(self._speed and self._speeds)
 
     def _has_oscillate_dps(self) -> bool:
-        return _DPS_OSCILLATE in self.raw_dps or _DPS_OSCILLATE in (self.config.get("dps_map") or {})
+        return self._oscillation is not None
 
     @property
     def is_on(self) -> bool | None:
-        value = self.dps(_DPS_POWER)
+        value = self.dps(self._power) if self._power else None
         if value is None:
             return None
         return value is True or value == "on"
@@ -84,29 +89,21 @@ class OmniTuyaFan(OmniTuyaEntity, FanEntity):
         """Velocidad como porcentaje (0-100)."""
         if not self._has_speed_dps():
             return None
-        value = self.dps(_DPS_SPEED)
+        value = self.dps(self._speed)
         if value is None:
             return None
-        # Si es numérico (1-3)
-        try:
-            idx = int(value)
-            if 1 <= idx <= 3:
-                return ordered_list_item_to_percentage(_SPEED_ORDERED, _SPEED_ORDERED[idx - 1])
-        except (TypeError, ValueError):
-            pass
-        # Si es string (low/medium/high)
-        if str(value).lower() in _SPEED_ORDERED:
-            return ordered_list_item_to_percentage(_SPEED_ORDERED, str(value).lower())
+        if str(value) in self._speeds:
+            return ordered_list_item_to_percentage(self._speeds, str(value))
         return None
 
     @property
     def oscillating(self) -> bool | None:
         if not self._has_oscillate_dps():
             return None
-        value = self.dps(_DPS_OSCILLATE)
+        value = self.dps(self._oscillation)
         if value is None:
             return None
-        return bool(value)
+        return value if isinstance(value, bool) else None
 
     async def async_turn_on(
         self,
@@ -114,14 +111,14 @@ class OmniTuyaFan(OmniTuyaEntity, FanEntity):
         preset_mode: str | None = None,
         **kwargs: Any,
     ) -> None:
-        payload_dps: dict[int, Any] = {1: True}
+        payload_dps: dict[int, Any] = {self.require_product_write(self._power): True}
         if percentage is not None and self._has_speed_dps():
-            speed_str = percentage_to_ordered_list_item(_SPEED_ORDERED, percentage)
-            payload_dps[int(_DPS_SPEED)] = speed_str
+            speed_str = percentage_to_ordered_list_item(self._speeds, percentage)
+            payload_dps[self.require_product_write(self._speed)] = speed_str
         await self.coordinator.async_set_values(self.device_id, payload_dps)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_set_status(self.device_id, False, 1)
+        await self.coordinator.async_set_status(self.device_id, False, self.require_product_write(self._power))
 
     async def async_set_percentage(self, percentage: int) -> None:
         if percentage == 0:
@@ -129,9 +126,9 @@ class OmniTuyaFan(OmniTuyaEntity, FanEntity):
             return
         if not self._has_speed_dps():
             return
-        speed_str = percentage_to_ordered_list_item(_SPEED_ORDERED, percentage)
-        await self.coordinator.async_set_value(self.device_id, int(_DPS_SPEED), speed_str)
+        speed_str = percentage_to_ordered_list_item(self._speeds, percentage)
+        await self.coordinator.async_set_value(self.device_id, self.require_product_write(self._speed), speed_str)
 
     async def async_oscillate(self, oscillating: bool) -> None:
         if self._has_oscillate_dps():
-            await self.coordinator.async_set_value(self.device_id, int(_DPS_OSCILLATE), oscillating)
+            await self.coordinator.async_set_value(self.device_id, self.require_product_write(self._oscillation), oscillating)

@@ -1,4 +1,4 @@
-> Candidata 1.12.8 con runtime adaptado. Requiere Core 2026.12.0+omni.1 para cryptography 51.0.0 y pyOpenSSL 26.5.1. Consulta docs/DEPENDENCIAS_2026-12-03.md antes de instalar.
+> Candidata 1.12.8 con runtime adaptado. Requiere Core 2026.12.0+omni.4 para cryptography 51.0.0 y pyOpenSSL 26.5.1. Consulta docs/DEPENDENCIAS_2026-12-03.md antes de instalar.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Chrisalvir1/omni-tuya-local/main/logo.png" alt="Omni Tuya Local" width="180"/>

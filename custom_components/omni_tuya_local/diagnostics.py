@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+import time
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
@@ -43,6 +44,11 @@ async def async_get_config_entry_diagnostics(
             "raw_dps": dev_inst.dps if dev_inst else {},
             "consecutive_failures": dev_inst.consecutive_failures if dev_inst else 0,
             "last_error": dev_inst.last_error_detail if dev_inst else "",
+            "last_command_error": dev_inst.last_command_error if dev_inst else "",
+            "last_read_age_seconds": (
+                round(time.monotonic() - dev_inst.last_status_at, 1)
+                if dev_inst and dev_inst.last_status_at else None
+            ),
         }
 
     return async_redact_data(
@@ -83,6 +89,11 @@ async def async_get_device_diagnostics(
             "raw_dps": dev_inst.dps if dev_inst else {},
             "consecutive_failures": dev_inst.consecutive_failures if dev_inst else 0,
             "last_error": dev_inst.last_error_detail if dev_inst else "",
+            "last_command_error": dev_inst.last_command_error if dev_inst else "",
+            "last_read_age_seconds": (
+                round(time.monotonic() - dev_inst.last_status_at, 1)
+                if dev_inst and dev_inst.last_status_at else None
+            ),
         },
         TO_REDACT,
     )

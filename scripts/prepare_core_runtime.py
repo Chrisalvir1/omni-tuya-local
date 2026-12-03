@@ -1,6 +1,7 @@
 """Prepare the explicitly versioned Core runtime used by the latest dependency job."""
 from pathlib import Path
 import sys
+import re
 
 root = Path(sys.argv[1])
 project = root / "pyproject.toml"
@@ -12,17 +13,33 @@ replacements = {
     "pyopenssl==26.4.0": "pyopenssl==26.5.1",
     "numpy==2.3.2": "numpy==2.5.5",
     "PyTurboJPEG==1.8.3": "PyTurboJPEG==2.6.1",
+    "acme==5.7.0": "acme==5.10.0",
+    "astral==2.2": "astral==3.2",
+    "bcrypt==5.0.0": "bcrypt==5.1.0",
+    "cronsim==2.8": "cronsim==2.9",
+    "httpx2==2.14.0": "httpx2==2.17.1",
+    "httpcore2==2.14.0": "httpcore2==2.17.1",
+    "python-dateutil==2.9.0.post0": "python-dateutil==4.0.0",
+    "PyYAML==6.0.3": "PyYAML==6.0.4",
+    "truststore==0.10.4": "truststore==0.10.5",
+    "uv==0.13.8": "uv==0.13.12",
+    "pyotp==2.10.0": "pyotp==2.12.4",
+    "hass-nabucasa==2.9.1": "hass-nabucasa==2.9.1+omni.1",
+    "boto3==1.43.117": "boto3==1.44.18",
+    "botocore==1.43.117": "botocore==1.44.18+omni.1",
 }
 files = [
     project, root / "requirements.txt", root / "requirements_all.txt",
     root / "homeassistant/package_constraints.txt",
     root / "homeassistant/components/camera/manifest.json",
     root / "homeassistant/components/stream/manifest.json",
+    root / "homeassistant/auth/mfa_modules/totp.py",
+    root / "homeassistant/auth/mfa_modules/notify.py",
 ]
 for path in files:
     content = path.read_text()
     for old, new in replacements.items():
-        content = content.replace(old, new)
+        content = re.sub(re.escape(old) + r"(?![0-9A-Za-z.+-])", new, content)
     if path == project:
-        content = content.replace('version = "2026.12.0"', 'version = "2026.12.0+omni.1"', 1)
+        content = content.replace('version = "2026.12.0"', 'version = "2026.12.0+omni.4"', 1)
     path.write_text(content)

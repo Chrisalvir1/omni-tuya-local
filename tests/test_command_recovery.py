@@ -40,8 +40,8 @@ class CommandRegressions(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await dev.async_set_status(False))
         self.assertTrue(dev.dps["1"])
         client.set_value.assert_not_called()
-        self.assertIn("904", dev.last_error_detail)
-        self.assertNotIn("private-payload", dev.last_error_detail)
+        self.assertIn("904", dev.last_command_error)
+        self.assertNotIn("private-payload", dev.last_command_error)
 
     async def test_null_ack_remains_compatible_with_tinytuya(self):
         dev = self.make_device()
@@ -219,7 +219,7 @@ class CommandRegressions(unittest.IsolatedAsyncioTestCase):
         entry = SimpleNamespace(data={'device_id': 'plug-1', 'host': CONFIG['host']})
         hass = SimpleNamespace(data={'omni_tuya_local': {}}, config_entries=SimpleNamespace(async_entries=Mock(return_value=[entry]), async_update_entry=Mock()))
         inventory = SimpleNamespace(async_load=AsyncMock(), all=Mock(return_value={'plug-1': old}), get=Mock(return_value=old), add=AsyncMock())
-        coord = SimpleNamespace(hass=hass, _lan_refresh_lock=asyncio.Lock())
+        coord = SimpleNamespace(hass=hass, devices={}, _lan_refresh_lock=asyncio.Lock())
         with patch('custom_components.omni_tuya_local.coordinator.TuyaDeviceStore', return_value=inventory), patch('custom_components.omni_tuya_local.discovery.async_scan_network', new=AsyncMock(return_value=[updated])):
             await OmniTuyaLocalCoordinator._async_recover_lan_addresses(coord)
         inventory.add.assert_awaited_once_with(updated)
