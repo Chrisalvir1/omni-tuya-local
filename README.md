@@ -1,4 +1,4 @@
-> **Omni Tuya Local 1.12.8** · HACS desde Home Assistant 2026.7.1. La instalación en Core oficial usa la versión de cryptography que suministra Core. El runtime adaptado 2026.12.0+omni.6 con cryptography 51.0.0 se distribuye por separado. [Notas de la versión](RELEASE_NOTES_v1.12.8.md).
+> **Omni Tuya Local 1.12.9** · HACS desde Home Assistant 2026.7.1. La instalación en Core oficial usa la versión de cryptography que suministra Core. El runtime adaptado 2026.12.0+omni.6 con cryptography 51.0.0 se distribuye por separado. [Notas de la versión](RELEASE_NOTES_v1.12.9.md).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Chrisalvir1/omni-tuya-local/main/logo.png" alt="Omni Tuya Local" width="180"/>

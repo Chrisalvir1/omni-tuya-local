@@ -1,10 +1,10 @@
-## [1.12.8] - 2026-12-03
+## [1.12.9] - 2026-12-03
 
 - Publica cambios de dispositivos en cuanto responden y reduce el sondeo normal a 20 segundos.
 - Limita cada ronda de detección de protocolo y añade descubrimiento activo Tuya 3.5.
 - Reintenta la renovación de vídeo en HA desde los 5 segundos y marca lecturas de batería caducadas a las 24 horas.
 - Refuerza los controles basados en el esquema del producto y limita los cambios de inventario a administradores.
-- Actualiza TinyTuya, requests y colorama. HACS mantiene el mínimo Core 2026.7.1 y usa cryptography de Core.
+- Actualiza TinyTuya y colorama. Requests y cryptography siguen las dependencias de Core. HACS mantiene el mínimo Core 2026.7.1 y usa cryptography de Core.
 - Distribuye por separado el runtime adaptado con compatibilidad AWS y un arranque Docker que respeta la instalación persistente.
 
 ## [1.12.6] - 2026-11-20
