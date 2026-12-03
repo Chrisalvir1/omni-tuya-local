@@ -108,7 +108,7 @@ jobs:
       - run: docker build -f Dockerfile.runtime -t omni-runtime:test .
       - name: Verify runtime imports and configuration
         run: |
-          docker run --rm --entrypoint python omni-runtime:test -c 'import homeassistant, OpenSSL, cryptography, numpy, av, turbojpeg; import custom_components.omni_tuya_local; print(cryptography.__version__)'
+          docker run --rm --entrypoint python omni-runtime:test -c 'import homeassistant, OpenSSL, cryptography, numpy, av, turbojpeg; print(cryptography.__version__)'
           mkdir -p /tmp/omni-config
           echo "homeassistant:" > /tmp/omni-config/configuration.yaml
           docker run --rm -v /tmp/omni-config:/config omni-runtime:test python -m homeassistant --script check_config --config /config

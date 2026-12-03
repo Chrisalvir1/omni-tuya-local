@@ -20,5 +20,5 @@
     "tinytuya==1.21.2",
     "colorama==0.4.6"
   ],
-  "version": "1.12.9"
+  "version": "1.12.10"
 }

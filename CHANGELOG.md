@@ -1,4 +1,4 @@
-## [1.12.9] - 2026-12-03
+## [1.12.10] - 2026-12-03
 
 - Publica cambios de dispositivos en cuanto responden y reduce el sondeo normal a 20 segundos.
 - Limita cada ronda de detección de protocolo y añade descubrimiento activo Tuya 3.5.
