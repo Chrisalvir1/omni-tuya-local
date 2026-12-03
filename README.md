@@ -1,4 +1,4 @@
-> **Omni Tuya Local 1.12.10** · HACS desde Home Assistant 2026.7.1. La instalación en Core oficial usa la versión de cryptography que suministra Core. El runtime adaptado 2026.12.0+omni.6 con cryptography 51.0.0 se distribuye por separado. [Notas de la versión](RELEASE_NOTES_v1.12.10.md).
+> **Omni Tuya Local 1.12.11** · HACS desde Home Assistant 2026.7.1. La instalación en Core oficial usa la versión de cryptography que suministra Core. El runtime adaptado 2026.12.0+omni.6 con cryptography 51.0.0 se distribuye por separado. [Notas de la versión](RELEASE_NOTES_v1.12.11.md).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Chrisalvir1/omni-tuya-local/main/logo.png" alt="Omni Tuya Local" width="180"/>
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versión-1.12.6-blue?style=flat-square"/>
+  <img src="https://img.shields.io/badge/versión-1.12.11-blue?style=flat-square"/>
   <img src="https://img.shields.io/badge/HA-2026.7.1%2B-41BDF5?style=flat-square&logo=home-assistant"/>
   <img src="https://img.shields.io/badge/HACS-Custom-orange?style=flat-square"/>
   <img src="https://img.shields.io/badge/protocolo-Tuya%20Local-FF6B35?style=flat-square"/>

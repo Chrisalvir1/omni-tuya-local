@@ -1,3 +1,7 @@
+## [1.12.11] - 2026-12-03
+
+- Incluye `colorlog==6.12.0` en `requirements-runtime.txt` para que la verificación de configuración (`homeassistant --script check_config`) dentro del contenedor Docker `omni-runtime` funcione sin descargas en tiempo de ejecución.
+
 ## [1.12.10] - 2026-12-03
 
 - Publica cambios de dispositivos en cuanto responden y reduce el sondeo normal a 20 segundos.
