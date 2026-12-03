@@ -1,19 +1,11 @@
 ## [1.12.8] - 2026-12-03
-- Actualiza las once dependencias pendientes y adapta Nabu Casa y Botocore a ACME 5.10.0 y dateutil 4.0.0.
-- Filtra claves en las respuestas de configuración y exige administrador para cambiar el inventario.
-- Valida estados de cerradura, escalas de clima y perfiles de cortinas, ventiladores y humidificadores antes de escribir.
-- Separa salud de lectura y errores de comandos; los diagnósticos comparten el control de trabajos LAN activos.
-- Usa prefijos de red reales y autentica candidatos al recuperar una IP antigua.
-- Renueva la fuente RTSP del trabajador HA al fallar y reutiliza el stream activo para capturas.
-- Compila los tres paquetes del runtime mediante scripts reproducibles y prepara verificaciones de contenedor AMD64/ARM64.
-- Publica únicamente prereleases después de que el workflow completo apruebe la misma revisión.
 
-
-- Actualiza TinyTuya a 1.21.2 y declara requests 2.34.2 y colorama 0.4.6.
-- Fija cryptography 51.0.0 y prepara Core 2026.12.0+omni.1 con pyOpenSSL 26.5.1, NumPy 2.5.5 y PyTurboJPEG 2.6.1. Esta candidata requiere ese runtime adaptado.
-- Adapta las temperaturas de climatización a la API nativa de Core 2026.11 y conserva la compatibilidad con Core anterior.
-- Añade a CI la compilación del runtime Core adaptado y comprueba la coherencia de dependencias.
-- Fija las versiones de herramientas de pruebas y añade auditoría de seguridad.
+- Publica cambios de dispositivos en cuanto responden y reduce el sondeo normal a 20 segundos.
+- Limita cada ronda de detección de protocolo y añade descubrimiento activo Tuya 3.5.
+- Reintenta la renovación de vídeo en HA desde los 5 segundos y marca lecturas de batería caducadas a las 24 horas.
+- Refuerza los controles basados en el esquema del producto y limita los cambios de inventario a administradores.
+- Actualiza TinyTuya, requests y colorama. HACS mantiene el mínimo Core 2026.7.1 y usa cryptography de Core.
+- Distribuye por separado el runtime adaptado con compatibilidad AWS y un arranque Docker que respeta la instalación persistente.
 
 ## [1.12.6] - 2026-11-20
 

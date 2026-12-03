@@ -36,12 +36,12 @@ jobs:
           else
             NOTES_FILE="RELEASE_NOTES_v${VERSION}.md"
             if [ -f "$NOTES_FILE" ]; then
-              gh release create "$GITHUB_REF_NAME" --prerelease --repo "$GITHUB_REPOSITORY" --title "Omni Tuya Local $GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
+              gh release create "$GITHUB_REF_NAME" dist-runtime/*.whl --verify-tag --latest --repo "$GITHUB_REPOSITORY" --title "Omni Tuya Local $GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
             else
-              gh release create "$GITHUB_REF_NAME" --prerelease --repo "$GITHUB_REPOSITORY" --title "Omni Tuya Local $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+              gh release create "$GITHUB_REF_NAME" dist-runtime/*.whl --verify-tag --latest --repo "$GITHUB_REPOSITORY" --title "Omni Tuya Local $GITHUB_REF_NAME" --notes-file CHANGELOG.md
             fi
           fi
-      - name: Attach adapted runtime wheels
+      - name: Confirm release assets and Latest
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist-runtime/*.whl --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
