@@ -17,7 +17,10 @@
   "issue_tracker": "https://github.com/Chrisalvir1/omni-tuya-local/issues",
   "quality_scale": "silver",
   "requirements": [
-    "tinytuya==1.21.1"
+    "tinytuya==1.21.2",
+    "requests==2.34.2",
+    "colorama==0.4.6",
+    "cryptography>=50.0.2,<=51.0.0"
   ],
-  "version": "1.12.7"
+  "version": "1.12.8"
 }

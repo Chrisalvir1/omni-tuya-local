@@ -1,3 +1,11 @@
+## [1.12.8] - 2026-12-03
+
+- Actualiza TinyTuya a 1.21.2 y declara requests 2.34.2 y colorama 0.4.6.
+- Valida cryptography 51.0.0 en las pruebas de dependencias recientes. En Home Assistant se admite la versión 50.0.2 exigida por Core mediante un rango explícito.
+- Adapta las temperaturas de climatización a la API nativa de Core 2026.11 y conserva la compatibilidad con Core anterior.
+- Añade Core 2026.12.0 y el mínimo declarado 2026.7.1 a CI. Las pruebas de Core instalan sus manifiestos y comprueban la coherencia de dependencias.
+- Fija las versiones de herramientas de pruebas y añade auditoría de seguridad.
+
 ## [1.12.6] - 2026-11-20
 
 - Añade una consulta WebSocket autenticada de capacidad de altavoz Tuya. Devuelve solo el indicador de retorno de voz y evita asignar credenciales MQTT durante el descubrimiento.

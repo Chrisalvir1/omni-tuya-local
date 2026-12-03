@@ -52,7 +52,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
 
 class OmniTuyaClimate(OmniTuyaEntity, ClimateEntity):
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    if hasattr(ClimateEntity, "native_temperature_unit"):
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_precision = PRECISION_WHOLE
     _attr_hvac_modes = [
         HVACMode.OFF,
@@ -98,7 +101,7 @@ class OmniTuyaClimate(OmniTuyaEntity, ClimateEntity):
         return _TUYA_TO_HA_MODE.get(mode, HVACMode.AUTO)
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         val = self.dps(_DPS_TEMP_CURRENT)
         if val is None:
             return None
@@ -108,7 +111,7 @@ class OmniTuyaClimate(OmniTuyaEntity, ClimateEntity):
             return None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         val = self.dps(_DPS_TEMP_TARGET)
         if val is None:
             return None
@@ -116,6 +119,10 @@ class OmniTuyaClimate(OmniTuyaEntity, ClimateEntity):
             return float(val) / 10 if float(val) > 100 else float(val)
         except (TypeError, ValueError):
             return None
+
+    if not hasattr(ClimateEntity, "native_temperature_unit"):
+        current_temperature = native_current_temperature
+        target_temperature = native_target_temperature
 
     @property
     def fan_mode(self) -> str | None:

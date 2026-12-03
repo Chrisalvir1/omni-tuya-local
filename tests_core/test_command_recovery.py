@@ -62,4 +62,8 @@ def test_registry_uses_core_scoped_api_signature():
     assert device_for_entry(registry, "plug-1", "entry-1") is None
     assert registry.calls == [(("omni_tuya_local", "plug-1"), "entry-1")]
     import inspect
-    assert list(inspect.signature(DeviceRegistry.async_get_device_by_identifier).parameters) == ['self', 'identifier', 'config_entry_id']
+    lookup = getattr(DeviceRegistry, "async_get_device_by_identifier", None)
+    if lookup is not None:
+        assert list(inspect.signature(lookup).parameters) == ["self", "identifier", "config_entry_id"]
+    else:
+        assert "identifiers" in inspect.signature(DeviceRegistry.async_get_device).parameters

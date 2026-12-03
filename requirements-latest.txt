@@ -1,0 +1,4 @@
+tinytuya==1.21.2
+requests==2.34.2
+colorama==0.4.6
+cryptography==51.0.0
