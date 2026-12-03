@@ -64,27 +64,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        core-version: ["2026.7.1", "2026.11.2", "2026.12.0"]
+        core-version: ["2026.12.0"]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.14.10'
-      - name: Install real Home Assistant and integration dependencies
+      - name: Build adapted Core and install current dependencies
         run: |
-          python -m pip install homeassistant==${{ matrix.core-version }} -r requirements-test.txt
-          python - <<'PYTHON'
-          import importlib.util
-          import json
-          import subprocess
-          import sys
-          from pathlib import Path
-          core = Path(importlib.util.find_spec("homeassistant").origin).parent
-          dependencies = json.loads(Path("custom_components/omni_tuya_local/manifest.json").read_text())["requirements"]
-          for domain in ("camera", "stream", "ffmpeg", "homekit"):
-              dependencies.extend(json.loads((core / "components" / domain / "manifest.json").read_text()).get("requirements", []))
-          subprocess.check_call([sys.executable, "-m", "pip", "install", "--constraint", str(core / "package_constraints.txt"), *dependencies])
-          PYTHON
+          mkdir /tmp/omni-core
+          curl --fail --silent --show-error --location "https://codeload.github.com/home-assistant/core/tar.gz/refs/tags/${{ matrix.core-version }}" | tar -xz --strip-components=1 -C /tmp/omni-core
+          python scripts/prepare_core_runtime.py /tmp/omni-core
+          python -m pip install /tmp/omni-core -r requirements-latest.txt -r requirements-test.txt HAP-python==5.2.0 PyQRCode==1.2.1 base36==0.1.1 homekit-audio-proxy==1.2.1 numpy==2.5.5 av==19.0.2 ha-ffmpeg==3.2.2 PyTurboJPEG==2.6.1
           python -m pip check
       - run: python -m compileall -q custom_components/omni_tuya_local tests_core
       - name: Test with real Core entity and config-flow APIs

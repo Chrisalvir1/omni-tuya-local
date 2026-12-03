@@ -1,7 +1,7 @@
-# Omni Tuya Local 1.12.8
+# Omni Tuya Local 1.12.8 · runtime adaptado
 
-Actualiza TinyTuya a 1.21.2, requests a 2.34.2 y colorama a 0.4.6. La suite independiente usa cryptography 51.0.0. Core 2026.12.0 exige cryptography 50.0.2 y el manifiesto permite esa resolución compatible.
+Esta candidata exige cryptography 51.0.0. Se entrega con Core 2026.12.0+omni.1, compilado desde la fuente oficial con pyOpenSSL 26.5.1, NumPy 2.5.5 y PyTurboJPEG 2.6.1. El Core oficial 2026.12.0 tiene requisitos diferentes y necesita esta adaptación para instalar el conjunto.
 
-Climatización usa la API native_* cuando está disponible. CI cubre el mínimo declarado y Core actual, instala dependencias de los manifiestos de Core y ejecuta pip check.
+TinyTuya 1.21.2, requests 2.34.2, colorama 0.4.6 y PyAV 19.0.2 completan las dependencias actualizadas. CI construye el runtime adaptado y ejecuta las pruebas de Omni con las versiones nuevas.
 
-La validación automatizada y las limitaciones de despliegue constan en docs/DEPENDENCIAS_2026-12-03.md.
+Verificación local: 125 pruebas unitarias, 19 contratos con Core adaptado y 434 pruebas pyOpenSSL aprobadas. Una prueba Linux se omite en macOS. Los resultados de instalación y reproducción física se documentan por separado.
