@@ -41,6 +41,12 @@ for path in files:
     content = path.read_text()
     for old, new in replacements.items():
         content = re.sub(re.escape(old) + r"(?![0-9A-Za-z.+-])", new, content)
+    # HAP-python and webrtc-models still require the orjson distribution.
+    # Resolve it to our local, pure-Python meteorjson adapter.
     if path == project:
-        content = content.replace('version = "2026.12.2"', 'version = "2026.12.2+omni.2"', 1)
+        if '  "orjson==3.13.0",\n' not in content:
+            raise SystemExit("Expected the Core 2026.12.2 orjson requirement")
+    content = re.sub(r"(?<![A-Za-z0-9_-])orjson==3\.13\.0(?![A-Za-z0-9.+-])", "orjson==3.13.0+omni.1", content)
+    if path == project:
+        content = content.replace('version = "2026.12.2"', 'version = "2026.12.2+omni.3"', 1)
     path.write_text(content)

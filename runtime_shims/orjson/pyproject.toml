@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orjson"
+version = "3.13.0+omni.1"
+description = "Local compatibility adapter for meteorjson, without the vulnerable orjson native extension"
+requires-python = ">=3.11"
+dependencies = ["meteorjson==3.13.0", "meteorjson-orjson==0.1.0"]
+
+[tool.setuptools]
+packages = ["orjson"]

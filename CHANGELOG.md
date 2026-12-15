@@ -1,3 +1,8 @@
+## [1.12.13] - 2026-12-14
+
+- Corrige la instalación del runtime adaptado para sustituir la distribución vulnerable orjson por un adaptador local de meteorjson. Core conserva la redirección a meteorjson.
+- Añade una comprobación del proveedor JSON y de la ausencia de la distribución vulnerable durante la validación.
+
 ## [1.12.12] - 2026-12-14
 
 - Actualiza HAP-python a 6.0.1, PyAV a 19.1.0 y Boto3/Botocore a 1.45.0 en el runtime adaptado. Base Core 2026.12.2.

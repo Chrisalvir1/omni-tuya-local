@@ -35,3 +35,15 @@ assert botocore.session.get_session().get_service_model("sts").service_name == "
 for package in ("homeassistant", "hass-nabucasa", "botocore", "aiobotocore", "cryptography",
                 "pyopenssl", "python-dateutil", "astral", "acme", "httpx2"):
     print(package, version(package))
+
+# Core's compatibility redirect must resolve to the patched implementation.
+import meteorjson
+import orjson
+
+assert orjson is meteorjson
+assert orjson.loads(orjson.dumps({"value": [1, True]})) == {"value": [1, True]}
+from importlib.metadata import distribution
+
+adapter = distribution("orjson")
+assert adapter.version == "3.13.0+omni.1"
+assert not any(str(path).endswith((".so", ".pyd", ".dylib")) for path in adapter.files or ())
