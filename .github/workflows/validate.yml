@@ -65,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        core-version: ["2026.12.0"]
+        core-version: ["2026.12.2"]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
@@ -77,6 +77,7 @@ jobs:
           python -m pip install dist-runtime/*.whl -r requirements-runtime.txt -r requirements-test.txt -r requirements-aws-test.txt
           python -m pip check
           python scripts/check_runtime.py
+          python scripts/check_media_aws_runtime.py
           bash scripts/check_aws_upstream.sh
           pip-audit --format json --output runtime-security.json
       - uses: actions/upload-artifact@v7.0.2

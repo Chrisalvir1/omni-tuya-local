@@ -1,4 +1,11 @@
-## [1.12.11] - 2026-12-03
+## [1.12.12] - 2026-12-14
+
+- Actualiza HAP-python a 6.0.1, PyAV a 19.1.0 y Boto3/Botocore a 1.45.0 en el runtime adaptado. Base Core 2026.12.2.
+
+- Actualiza TinyTuya a 1.22.0 y Ruff a 0.17.7. TinyTuya corrige el cierre de sockets con una recepción pendiente y ofrece conservación opcional de espacios para ciertos puentes RF.
+- Actualiza cryptography, ACME, HTTPX2/HTTPCore2, PyYAML, uv y PyOTP en el runtime adaptado. HACS conserva las versiones de requests y cryptography de Core.
+
+## [1.12.12] - 2026-12-03
 
 - Incluye `colorlog==6.12.0` en `requirements-runtime.txt` para que la verificación de configuración (`homeassistant --script check_config`) dentro del contenedor Docker `omni-runtime` funcione sin descargas en tiempo de ejecución.
 
