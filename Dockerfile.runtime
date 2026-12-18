@@ -1,4 +1,4 @@
-FROM python:3.14.10-slim
+FROM python:3.14.11-slim
 LABEL io.hass.type="core"
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libturbojpeg0 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
