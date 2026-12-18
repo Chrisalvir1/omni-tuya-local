@@ -1,6 +1,6 @@
 # Runtime dependency refresh (2026-12-18)
 
-The changes are staged on top of the urllib3 2.8.1 fix. Ruff and pip were updated first; the Python 3.14 patch update is a separate commit. The integration version and the HACS manifest are unchanged.
+The changes are staged on top of the urllib3 2.8.1 fix. Ruff and pip were updated first; the Python 3.14 patch update is a separate commit. The integration version is 1.13.0. The HACS dependency pins are unchanged.
 
 | Component | Previous | Candidate |
 |---|---|---|

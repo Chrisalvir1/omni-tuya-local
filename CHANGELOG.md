@@ -1,3 +1,9 @@
+## [1.13.0] - 2026-12-18
+
+- Actualiza urllib3 a 2.8.1 en el runtime adaptado de Home Assistant Core 2026.12.2.
+- Actualiza Python Slim a 3.14.11, pip a 26.3.1 y Ruff a 0.17.8; renueva las dependencias del runtime adaptado y verifica sus versiones en CI.
+- Mantiene los requisitos de HACS: TinyTuya 1.22.0, Colorama 0.4.6 y Home Assistant 2026.7.1 como mínimo.
+
 ## [1.12.13] - 2026-12-14
 
 - Corrige la instalación del runtime adaptado para sustituir la distribución vulnerable orjson por un adaptador local de meteorjson. Core conserva la redirección a meteorjson.
