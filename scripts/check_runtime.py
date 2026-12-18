@@ -47,3 +47,34 @@ from importlib.metadata import distribution
 adapter = distribution("orjson")
 assert adapter.version == "3.13.0+omni.1"
 assert not any(str(path).endswith((".so", ".pyd", ".dylib")) for path in adapter.files or ())
+
+# Guard the resolved versions, not only the source pins.
+for package, expected in {
+    "homeassistant": "2026.12.2+omni.4",
+    "urllib3": "2.8.1",
+    "acme": "5.12.1",
+    "uv": "0.14.0",
+    "hass-nabucasa": "2.10.0+omni.1",
+    "snitun": "0.48.0",
+    "boto3": "1.45.3",
+    "botocore": "1.45.3+omni.1",
+    "aiobotocore": "3.10.0+omni.3",
+    "audioop-lts": "0.3.1",
+    "python-slugify": "9.2.1",
+    "SQLAlchemy": "2.1.10",
+    "zeroconf": "0.154.1",
+}.items():
+    installed = version(package)
+    assert installed == expected, f"{package}: expected {expected}, got {installed}"
+    print(package, installed)
+
+import audioop
+from slugify import slugify
+from sqlalchemy import create_engine, text
+from zeroconf import DNSQuestion
+
+assert audioop.rms(bytes(4), 2) == 0
+assert slugify("Cámara Jardín") == "camara-jardin"
+with create_engine("sqlite://").connect() as connection:
+    assert connection.execute(text("SELECT 1")).scalar_one() == 1
+assert DNSQuestion("_hap._tcp.local.", 12, 1).name == "_hap._tcp.local."

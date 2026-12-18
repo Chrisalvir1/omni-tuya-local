@@ -78,7 +78,8 @@ def test_updated_runtime_requirements_match_all_core_manifests():
     adapted = {'numpy', 'cryptography', 'pyopenssl', 'boto3', 'botocore',
         'aiobotocore', 'acme', 'astral', 'bcrypt', 'cronsim', 'httpx2',
         'httpcore2', 'python-dateutil', 'pyyaml', 'truststore', 'uv',
-        'pyotp', 'hass-nabucasa', 'av', 'pyturbojpeg', 'ha-ffmpeg'}
+        'pyotp', 'hass-nabucasa', 'av', 'pyturbojpeg', 'ha-ffmpeg',
+        'audioop-lts', 'python-slugify', 'sqlalchemy', 'zeroconf', 'snitun'}
     for manifest in (Path(homeassistant.__file__).parent / 'components').glob('*/manifest.json'):
         for spec in json.loads(manifest.read_text()).get('requirements', []):
             requirement = Requirement(spec)

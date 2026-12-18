@@ -110,6 +110,7 @@ jobs:
       - name: Verify runtime imports and configuration
         run: |
           docker run --rm --entrypoint python omni-runtime:test -c 'import homeassistant, OpenSSL, cryptography, numpy, av, turbojpeg; print(cryptography.__version__)'
+          docker run --rm -v "$PWD/scripts/check_runtime.py:/tmp/check_runtime.py:ro" --entrypoint python omni-runtime:test /tmp/check_runtime.py
           mkdir -p /tmp/omni-config
           echo "homeassistant:" > /tmp/omni-config/configuration.yaml
           docker run --rm -v /tmp/omni-config:/config omni-runtime:test python -m homeassistant --script check_config --config /config
