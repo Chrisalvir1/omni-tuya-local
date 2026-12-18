@@ -22,3 +22,5 @@ pyOpenSSL==26.5.1
 boto3==1.45.0
 pyotp==2.12.5
 aiobotocore==3.10.0+omni.2
+# Pin the patched transitive dependency of requests in the adapted runtime.
+urllib3==2.8.1
