@@ -1,5 +1,5 @@
 -r requirements-latest.txt
-acme==5.11.0
+acme==5.12.1
 astral==3.2
 bcrypt==5.1.0
 colorlog==6.12.0
@@ -9,7 +9,7 @@ httpx2==2.18.1
 python-dateutil==4.0.0
 PyYAML==6.0.5
 truststore==0.10.5
-uv==0.13.15
+uv==0.14.0
 HAP-python==6.0.1
 homekit-audio-proxy==1.2.1
 PyQRCode==1.2.1
@@ -19,6 +19,15 @@ av==19.1.0
 ha-ffmpeg==3.2.2
 PyTurboJPEG==2.6.1
 pyOpenSSL==26.5.1
-boto3==1.45.0
+boto3==1.45.3
 pyotp==2.12.5
-aiobotocore==3.10.0+omni.2
+aiobotocore==3.10.0+omni.3
+# Pin the patched transitive dependency of requests in the adapted runtime.
+urllib3==2.8.1
+
+# Explicit pins shared with adapted Core and Nabu Casa.
+audioop-lts==0.3.1
+python-slugify==9.2.1
+SQLAlchemy==2.1.10
+zeroconf==0.154.1
+snitun==0.48.0

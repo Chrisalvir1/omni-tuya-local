@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14.10"]
+        python-version: ["3.11", "3.12", "3.13", "3.14.11"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
         with:
-          python-version: '3.14.10'
+          python-version: '3.14.11'
       - name: Build adapted Core and install current dependencies
         run: |
           bash scripts/build_runtime.sh
@@ -110,6 +110,7 @@ jobs:
       - name: Verify runtime imports and configuration
         run: |
           docker run --rm --entrypoint python omni-runtime:test -c 'import homeassistant, OpenSSL, cryptography, numpy, av, turbojpeg; print(cryptography.__version__)'
+          docker run --rm -v "$PWD/scripts/check_runtime.py:/tmp/check_runtime.py:ro" --entrypoint python omni-runtime:test /tmp/check_runtime.py
           mkdir -p /tmp/omni-config
           echo "homeassistant:" > /tmp/omni-config/configuration.yaml
           docker run --rm -v /tmp/omni-config:/config omni-runtime:test python -m homeassistant --script check_config --config /config

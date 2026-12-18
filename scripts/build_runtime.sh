@@ -4,8 +4,8 @@ runtime_stage=$(mktemp -d)
 trap 'rm -rf "$runtime_stage"' EXIT
 for name in core nabu botocore aiobotocore; do mkdir "$runtime_stage/$name"; done
 curl -fsSL https://codeload.github.com/home-assistant/core/tar.gz/refs/tags/2026.12.2 | tar -xz --strip-components=1 -C "$runtime_stage/core"
-curl -fsSL https://codeload.github.com/NabuCasa/hass-nabucasa/tar.gz/refs/tags/2.9.1 | tar -xz --strip-components=1 -C "$runtime_stage/nabu"
-curl -fsSL https://codeload.github.com/boto/botocore/tar.gz/refs/tags/1.45.0 | tar -xz --strip-components=1 -C "$runtime_stage/botocore"
+curl -fsSL https://codeload.github.com/NabuCasa/hass-nabucasa/tar.gz/refs/tags/2.10.0 | tar -xz --strip-components=1 -C "$runtime_stage/nabu"
+curl -fsSL https://codeload.github.com/boto/botocore/tar.gz/refs/tags/1.45.3 | tar -xz --strip-components=1 -C "$runtime_stage/botocore"
 curl -fsSL https://codeload.github.com/aio-libs/aiobotocore/tar.gz/refs/tags/3.10.0 | tar -xz --strip-components=1 -C "$runtime_stage/aiobotocore"
 python scripts/prepare_aiobotocore_runtime.py "$runtime_stage/aiobotocore"
 python scripts/prepare_core_runtime.py "$runtime_stage/core"
